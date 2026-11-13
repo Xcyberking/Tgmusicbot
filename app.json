@@ -123,9 +123,13 @@
       "value": ""
     },
     "SUPPORT_CHANNEL": {
-      "description": "Link to the support channel.",
+      "description": "Your Telegram updates channel or bot link.",
       "required": false,
       "value": "https://t.me/cybermusicrobot"
+    },
+    "START_IMG": {
+      "description": "Direct public image URL for your own welcome image. Leave empty to disable it.",
+      "required": false
     },
     "SONG_DURATION_LIMIT": {
       "description": "The maximum duration of a song in seconds.",
