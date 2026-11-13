@@ -39,7 +39,7 @@ import (
 
 //go:generate go run github.com/AshokShau/gotdbot/scripts/tools
 
-func registerMainClient(manager *gotdbot.ClientManager, clientConfig *gotdbot.ClientConfig) (*gotdbot.Client, error) {
+func registerMainClient(manager *gotdbot.ClientManager, clientConfig *gotdbot.ClientOpts) (*gotdbot.Client, error) {
 	for attempt := 1; ; attempt++ {
 		client, err := manager.RegisterClient(config.ApiId, config.ApiHash, config.Token, clientConfig)
 		if err == nil {
@@ -64,7 +64,7 @@ func registerMainClient(manager *gotdbot.ClientManager, clientConfig *gotdbot.Cl
 			}
 		}
 
-		fmt.Fprintf(os.Stderr, "Telegram authentication is rate-limited (attempt %d): %v. Waiting %s before one retry.\\n", attempt, err, wait)
+		fmt.Fprintf(os.Stderr, "Telegram authentication is rate-limited (attempt %d): %v. Waiting %s before one retry.\n", attempt, err, wait)
 		time.Sleep(wait)
 	}
 }
