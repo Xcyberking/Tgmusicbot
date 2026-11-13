@@ -47,6 +47,8 @@ func LoadModules(c *gotdbot.Client, cancelCleanup func(int64)) {
 	c.OnCommand("privacy", privacyHandler)
 	c.OnCommand("panel", adminPanelHandler)
 	c.OnCommand("admin", adminPanelHandler)
+	c.OnCommand("adminpanel", adminPanelHandler)
+	c.OnCommand("ownerpanel", adminPanelHandler)
 	c.OnCommand("autoplay", autoplayHandler)
 	register("loop", loopHandler)
 	register("pause", pauseHandler)
