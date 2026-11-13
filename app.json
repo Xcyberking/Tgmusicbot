@@ -1,8 +1,7 @@
 {
-  "name": "TgMusicBot",
-  "description": "A Telegram music bot.",
-  "repository": "https://github.com/AshokShau/TgMusicBot",
-  "logo": "https://raw.githubusercontent.com/AshokShau/TgMusicBot/master/docs/logo.jpeg",
+  "name": "CyberMusicBot",
+  "description": "Cyber Music Bot — Telegram voice-chat music and video bot.",
+  "repository": "https://github.com/Xcyberking/Tgmusicbot",
   "keywords": [
     "telegram",
     "music",
@@ -30,12 +29,12 @@
     "OWNER_ID": {
       "description": "The user ID of the bot owner.",
       "required": false,
-      "value": "5938660179"
+      "value": ""
     },
     "LOGGER_ID": {
       "description": "The group ID for the bot's logs.",
       "required": true,
-      "value": "-1002166934878"
+      "value": ""
     },
     "SESSION_TYPE": {
       "description": "The session type (pyrogram, telethon, or gogram).",
@@ -90,10 +89,10 @@
     "API_URL": {
       "description": "API URL for external services.",
       "required": false,
-      "value": "https://tgmusic.fallenapi.fun"
+      "value": "https://api.onegrab.fun"
     },
     "API_KEY": {
-      "description": "API key for external services. Get you own from @FallenApiBot -> /apikey",
+      "description": "API key for external services. Set your own API provider URL and API key",
       "required": false
     },
     "DEFAULT_SERVICE": {
@@ -121,12 +120,12 @@
     "SUPPORT_GROUP": {
       "description": "Link to the support group.",
       "required": false,
-      "value": "https://t.me/GuardxSupport"
+      "value": ""
     },
     "SUPPORT_CHANNEL": {
       "description": "Link to the support channel.",
       "required": false,
-      "value": "https://t.me/FallenProjects"
+      "value": "https://t.me/cybermusicrobot"
     },
     "SONG_DURATION_LIMIT": {
       "description": "The maximum duration of a song in seconds.",
