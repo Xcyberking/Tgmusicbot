@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1>🎵 TgMusicBot</h1>
+<h1>🎵 Cyber Music Bot</h1>
 
 <p>
   <b>A high-performance, low-latency Telegram audio and video streaming bot written in Go.</b>
@@ -13,21 +13,21 @@
   <a href="https://www.docker.com/">
     <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker">
   </a>
-  <a href="https://github.com/AshokShau/TgMusicBot/blob/master/LICENSE">
+  <a href="https://github.com/Xcyberking/Tgmusicbot/blob/master/LICENSE">
     <img src="https://img.shields.io/badge/License-GPL%20v3-4bc51d?style=for-the-badge" alt="License">
   </a>
-  <a href="https://github.com/AshokShau/TgMusicBot/stargazers">
-    <img src="https://img.shields.io/github/stars/AshokShau/TgMusicBot?style=for-the-badge&color=ffd700&logo=github" alt="Stars">
+  <a href="https://github.com/Xcyberking/Tgmusicbot/stargazers">
+    <img src="https://img.shields.io/github/stars/AshokShau/Cyber Music Bot?style=for-the-badge&color=ffd700&logo=github" alt="Stars">
   </a>
-  <a href="https://github.com/AshokShau/TgMusicBot/network/members">
-    <img src="https://img.shields.io/github/forks/AshokShau/TgMusicBot?style=for-the-badge&color=blue&logo=github" alt="Forks">
+  <a href="https://github.com/Xcyberking/Tgmusicbot/network/members">
+    <img src="https://img.shields.io/github/forks/AshokShau/Cyber Music Bot?style=for-the-badge&color=blue&logo=github" alt="Forks">
   </a>
 </p>
 
 ---
 
 <p align="center">
-  TgMusicBot streams high-quality audio and up to 1080p video directly into Telegram group video chats.<br>
+  Cyber Music Bot streams high-quality audio and up to 1080p video directly into Telegram group video chats.<br>
   Engineered with <b>Go</b>, <code>gotdbot</code> (TDLib), <code>gogram</code>, and <code>ntgcalls</code> C bindings for efficient resource usage and minimal latency.
 </p>
 
@@ -100,8 +100,8 @@ cp sample.env .env
 | `ENABLE_VPLAY`        |    No    | `true`                        | Enable or disable video streaming commands (`true` or `false`).        |
 | `AUTO_LEAVE`          |    No    | `false`                       | Automatically leave voice chat when idle or no members remain.         |
 | `COOKIES_URL`         |    No    | -                             | Comma-separated HTTP URLs pointing to raw YouTube `cookies.txt` files. |
-| `SUPPORT_GROUP`       |    No    | `https://t.me/FallenSupport`  | Support group URL shown in help menus.                                 |
-| `SUPPORT_CHANNEL`     |    No    | `https://t.me/FallenProjects` | Updates channel URL shown in help menus.                               |
+| `SUPPORT_GROUP`       |    No    | `https://t.me/cybermusicrobot`  | Support group URL shown in help menus.                                 |
+| `SUPPORT_CHANNEL`     |    No    | `https://t.me/cybermusicrobot` | Updates channel URL shown in help menus.                               |
 | `START_IMG`           |    No    | (default URL)                 | Direct image URL displayed in `/start` command response.               |
 | `DEVS`                |    No    | -                             | Space or comma separated list of additional developer user IDs.        |
 
@@ -130,8 +130,8 @@ sudo systemctl enable --now docker
 #### 2. Clone Repository & Configure Environment
 
 ```bash
-git clone https://github.com/AshokShau/TgMusicBot.git
-cd TgMusicBot
+git clone https://github.com/Xcyberking/Tgmusicbot.git
+cd Cyber Music Bot
 cp sample.env .env
 nano .env
 ```
@@ -210,8 +210,8 @@ source ~/.bashrc
 #### 2. Clone Repository & Prepare Configuration
 
 ```bash
-git clone https://github.com/AshokShau/TgMusicBot.git
-cd TgMusicBot
+git clone https://github.com/Xcyberking/Tgmusicbot.git
+cd Cyber Music Bot
 cp sample.env .env
 nano .env
 ```
@@ -360,7 +360,7 @@ When new updates are released, update your deployment using the steps below:
 ### Docker Deployment Update
 
 ```bash
-cd TgMusicBot
+cd Cyber Music Bot
 git pull origin master
 docker compose down
 docker compose up -d --build
@@ -369,7 +369,7 @@ docker compose up -d --build
 ### Linux Deployment Update
 
 ```bash
-cd TgMusicBot
+cd Cyber Music Bot
 # Stop running instance (e.g. exit tmux/screen session)
 
 # Pull latest commits
@@ -453,12 +453,12 @@ If you find this project useful, consider supporting its development with a dona
 
 - **GRAM (TON) / USDT-GRAM:** `UQD8rsWDh3VD9pXVNuEbM_rIAKzV07xDhx-gzdDe0tTWGXan`
 - **USDT (TRC20):** `TJWZqPK5haSE8ZdSQeWBPR5uxPSUnS8Hcq`
-- **Telegram Wallet:** [@Ashokshau](https://t.me/Ashokshau)
+- **Telegram Wallet:** [@Ashokshau](https://t.me/cybermusicrobot)
 
 Thank you for supporting the project!
 
 ---
 
 <p align="center">
-  Made with 🖤 by <a href="https://github.com/ashokshau">Ashok Shau</a>
+  Made with 🖤 by <a href="https://github.com/Xcyberking">Ashok Shau</a>
 </p>
