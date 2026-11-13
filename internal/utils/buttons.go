@@ -3,7 +3,7 @@
  *  Copyright (c) 2025-2026 Ashok Shau
  *
  *  Licensed under GNU GPL v3
- *  See https://github.com/AshokShau/TgMusicBot
+ *  See https://github.com/Xcyberking/Tgmusicbot
  */
 
 package utils
@@ -54,7 +54,7 @@ var groupBtn = url("Group", config.SupportGroup, gotdbot.ButtonStyleDefault{})
 func SupportKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
-			{channelBtn, groupBtn},
+			{supportButtons()},
 			{CloseBtn},
 		},
 	}
@@ -63,9 +63,17 @@ func SupportKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 func SupportBtn() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
-			{channelBtn, groupBtn},
+			{supportButtons()},
 		},
 	}
+}
+
+func supportButtons() []gotdbot.InlineKeyboardButton {
+	buttons := []gotdbot.InlineKeyboardButton{channelBtn}
+	if config.SupportGroup != "" {
+		buttons = append(buttons, groupBtn)
+	}
+	return buttons
 }
 
 func SettingsKeyboard(playMode, adminMode string, cmdDelete bool, language string, autoplay bool) *gotdbot.ReplyMarkupInlineKeyboard {
@@ -212,7 +220,7 @@ func AddMeMarkup(username string) *gotdbot.ReplyMarkupInlineKeyboard {
 		Rows: [][]gotdbot.InlineKeyboardButton{
 			{addMeBtn},
 			{HelpBtn},
-			{channelBtn, groupBtn},
+			supportButtons(),
 			{SourceCodeBtn},
 		},
 	}
