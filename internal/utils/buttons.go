@@ -63,7 +63,7 @@ func SupportKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 func SupportBtn() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
-			{supportButtons()},
+			supportButtons(),
 		},
 	}
 }
