@@ -44,7 +44,7 @@ func LoadModules(c *gotdbot.Client, cancelCleanup func(int64)) {
 	c.OnCommand("clearAssistants", clearAssistantsHandler)
 	c.OnCommand("leaveAll", leaveAllHandler)
 	c.OnCommand("logger", loggerHandler)
-	c.OnCommand("privacy", privacyHandler)
+	c.OnCommand("privacy", privacyHandler)\n\tc.OnCommand("panel", adminPanelHandler)\n\tc.OnCommand("admin", adminPanelHandler)
 	c.OnCommand("autoplay", autoplayHandler)
 	register("loop", loopHandler)
 	register("pause", pauseHandler)
@@ -90,7 +90,7 @@ func LoadModules(c *gotdbot.Client, cancelCleanup func(int64)) {
 	c.OnUpdateNewCallbackQuery(func(client *gotdbot.Client, cb *gotdbot.UpdateNewCallbackQuery) error {
 		return settingsCallbackHandler(client, cb, cancelCleanup)
 	}, callbackquery.Prefix("settings_"))
-	c.OnUpdateNewCallbackQuery(autoplayCallbackHandler, callbackquery.Equal("autoplay_toggle"))
+	c.OnUpdateNewCallbackQuery(autoplayCallbackHandler, callbackquery.Equal("autoplay_toggle"))\n\tc.OnUpdateNewCallbackQuery(adminPanelCallbackHandler, callbackquery.Prefix("adminpanel_"))
 
 	c.OnUpdateChatMember(handleParticipant, nil)
 	c.OnUpdateNewChat(handleNewChat, nil)
