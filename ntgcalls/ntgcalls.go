@@ -1,6 +1,7 @@
 package ntgcalls
 
 /*
+#cgo linux LDFLAGS: -L${SRCDIR}/.. -lntgcalls -lm -lz -lresolv
 #include "ntgcalls.h"
 #include <stdlib.h>
 extern void handleStreamEnd(ntg_instance* handle, int64_t chatID, ntg_stream_type streamType, ntg_stream_device streamDevice, void* userData);
