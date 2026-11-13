@@ -188,13 +188,17 @@ func helpCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
 	if strings.Contains(data, "help_back") {
 		_ = cb.Answer(c, "Returning to main menu...", nil)
 
+		imageTag := ""
+		if config.StartImg != "" {
+			imageTag = fmt.Sprintf("<img src=\"%s\"/>\n", config.StartImg)
+		}
 		response := fmt.Sprintf(
-			"<img src=\"%s\"/>\n"+
+			"%s"+
 				"<h3>Welcome, %s!</h3>\n"+
 				"<p><b>%s</b> lets you stream high-quality music and video directly in Telegram voice and video chats.</p>\n\n"+
 				"<p><b>Supported platforms:</b> YouTube, Spotify, Apple Music, SoundCloud, Deezer, Twitch, and many more.</p>\n\n"+
 				"<p>Use the buttons below to add the bot to your group or explore the available commands.</p>",
-			config.StartImg,
+			imageTag,
 			user.FirstName,
 			c.Me().FirstName,
 		)
