@@ -26,8 +26,8 @@ func adminPanelHandler(c *td.Client, m *td.Message) error {
 		_, _ = m.ReplyText(c, "Open the bot in private chat and send /panel.", nil)
 		return td.EndGroups
 	}
-	if !isDev(c, m) {
-		_, _ = m.ReplyText(c, "⛔ This admin panel is only available to the bot owner.", nil)
+	if config.OwnerId <= 0 || m.SenderID() != config.OwnerId {
+		_, _ = m.ReplyText(c, "⛔ This admin panel is only available to the configured bot owner (OWNER_ID).", nil)
 		return nil
 	}
 	return sendAdminPanel(c, m)
@@ -55,13 +55,7 @@ func sendAdminPanel(c *td.Client, m *td.Message) error {
 }
 
 func adminPanelCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
-	authorized := false
-	for _, devID := range config.DEVS {
-		if devID == cb.SenderUserId {
-			authorized = true
-			break
-		}
-	}
+	authorized := config.OwnerId > 0 && cb.SenderUserId == config.OwnerId
 	if !cb.IsPrivate() || !authorized {
 		return cb.Answer(c, "Not authorized.", &td.CallbackAnswerOpts{ShowAlert: true})
 	}
