@@ -30,12 +30,44 @@ import (
 	"fmt"
 	_ "net/http/pprof"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/AshokShau/gotdbot"
 )
 
 //go:generate go run github.com/AshokShau/gotdbot/scripts/tools
+
+func registerMainClient(manager *gotdbot.ClientManager, clientConfig *gotdbot.ClientConfig) (*gotdbot.Client, error) {
+	for attempt := 1; ; attempt++ {
+		client, err := manager.RegisterClient(config.ApiId, config.ApiHash, config.Token, clientConfig)
+		if err == nil {
+			return client, nil
+		}
+
+		message := err.Error()
+		lower := strings.ToLower(message)
+		if !strings.Contains(lower, "too many requests") && !strings.Contains(lower, "retry after") && !strings.Contains(lower, "429") {
+			return nil, err
+		}
+
+		wait := 60 * time.Second
+		fields := strings.Fields(message)
+		for i, field := range fields {
+			if strings.EqualFold(strings.Trim(field, ":,."), "after") && i+1 < len(fields) {
+				seconds, parseErr := strconv.Atoi(strings.Trim(fields[i+1], ":,."))
+				if parseErr == nil && seconds > 0 {
+					wait = time.Duration(seconds+5) * time.Second
+				}
+				break
+			}
+		}
+
+		fmt.Fprintf(os.Stderr, "Telegram authentication is rate-limited (attempt %d): %v. Waiting %s before one retry.\\n", attempt, err, wait)
+		time.Sleep(wait)
+	}
+}
 
 func main() {
 	if err := config.LoadEnv(); err != nil {
@@ -58,7 +90,7 @@ func main() {
 
 	clientConfig.DatabaseDirectory = tdDir
 	clientConfig.ParseMode = gotdbot.ParseModeHTML
-	client, err := manager.RegisterClient(config.ApiId, config.ApiHash, config.Token, clientConfig)
+	client, err := registerMainClient(manager, clientConfig)
 	if err != nil {
 		panic("failed to register client: " + err.Error())
 	}
