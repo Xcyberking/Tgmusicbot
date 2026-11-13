@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -48,19 +49,29 @@ var Instance *Database
 
 // InitDatabase initializes the database connection and sets up the global instance.
 func InitDatabase() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
+	uri := strings.TrimSpace(config.MongoUri)
+	if uri == "" {
+		return fmt.Errorf("MONGO_URI is empty; add the MongoDB Atlas connection string to Railway Variables")
+	}
+	if strings.Contains(uri, "<db_password>") || strings.Contains(uri, "<username>") {
+		return fmt.Errorf("MONGO_URI still contains a placeholder; replace it with the actual database username and password")
+	}
 
-	opts := options.Client().ApplyURI(config.MongoUri).
-		SetMinPoolSize(10).
-		SetMaxConnecting(10).
+	opts := options.Client().ApplyURI(uri).
+		SetMinPoolSize(0).
+		SetMaxPoolSize(20).
+		SetMaxConnecting(5).
 		SetMaxConnIdleTime(10 * time.Minute).
-		SetConnectTimeout(20 * time.Second)
+		SetConnectTimeout(15 * time.Second).
+		SetServerSelectionTimeout(20 * time.Second)
 
 	client, err := mongo.Connect(opts)
 	if err != nil {
-		return err
+		return fmt.Errorf("MongoDB URI/configuration error: %w", err)
 	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
 
 	db := client.Database(config.DbName)
 	Instance = &Database{
@@ -85,7 +96,11 @@ func InitDatabase() error {
 	}
 
 	if err := client.Ping(ctx, nil); err != nil {
-		return fmt.Errorf("failed to ping database: %w", err)
+		closeCtx, closeCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		_ = client.Disconnect(closeCtx)
+		closeCancel()
+		Instance = nil
+		return fmt.Errorf("MongoDB connection failed: %w. Check that MONGO_URI has the exact Atlas cluster hostname, the database password is URL-encoded, and Atlas Network Access allows the Railway service", err)
 	}
 
 	slog.Info("[DB] The database connection has been successfully established.")
