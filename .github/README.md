@@ -17,10 +17,10 @@
     <img src="https://img.shields.io/badge/License-GPL%20v3-4bc51d?style=for-the-badge" alt="License">
   </a>
   <a href="https://github.com/Xcyberking/Tgmusicbot/stargazers">
-    <img src="https://img.shields.io/github/stars/AshokShau/Cyber Music Bot?style=for-the-badge&color=ffd700&logo=github" alt="Stars">
+    <img src="https://img.shields.io/github/stars/Xcyberking/Tgmusicbot?style=for-the-badge&color=ffd700&logo=github" alt="Stars">
   </a>
   <a href="https://github.com/Xcyberking/Tgmusicbot/network/members">
-    <img src="https://img.shields.io/github/forks/AshokShau/Cyber Music Bot?style=for-the-badge&color=blue&logo=github" alt="Forks">
+    <img src="https://img.shields.io/github/forks/Xcyberking/Tgmusicbot?style=for-the-badge&color=blue&logo=github" alt="Forks">
   </a>
 </p>
 
@@ -100,7 +100,7 @@ cp sample.env .env
 | `ENABLE_VPLAY`        |    No    | `true`                        | Enable or disable video streaming commands (`true` or `false`).        |
 | `AUTO_LEAVE`          |    No    | `false`                       | Automatically leave voice chat when idle or no members remain.         |
 | `COOKIES_URL`         |    No    | -                             | Comma-separated HTTP URLs pointing to raw YouTube `cookies.txt` files. |
-| `SUPPORT_GROUP`       |    No    | `https://t.me/cybermusicrobot`  | Support group URL shown in help menus.                                 |
+| `SUPPORT_GROUP`       |    No    | (not set)  | Support group URL shown in help menus.                                 |
 | `SUPPORT_CHANNEL`     |    No    | `https://t.me/cybermusicrobot` | Updates channel URL shown in help menus.                               |
 | `START_IMG`           |    No    | (default URL)                 | Direct image URL displayed in `/start` command response.               |
 | `DEVS`                |    No    | -                             | Space or comma separated list of additional developer user IDs.        |
@@ -442,23 +442,13 @@ This project is licensed under the **GNU General Public License v3.0**. See the 
 
 ## 💬 Support & Updates
 
-- **Support Group**: [Telegram Support](https://t.me/FallenSupport)
-- **Updates Channel**: [Telegram Channel](https://t.me/FallenProjects)
+- **Support Group**: [Telegram Support]((set your own SUPPORT_GROUP))
+- **Updates Channel**: [Telegram Channel](https://t.me/cybermusicrobot)
 
 ---
 
-## ❤️ Donate
 
-If you find this project useful, consider supporting its development with a donation:
-
-- **GRAM (TON) / USDT-GRAM:** `UQD8rsWDh3VD9pXVNuEbM_rIAKzV07xDhx-gzdDe0tTWGXan`
-- **USDT (TRC20):** `TJWZqPK5haSE8ZdSQeWBPR5uxPSUnS8Hcq`
-- **Telegram Wallet:** [@Ashokshau](https://t.me/cybermusicrobot)
-
-Thank you for supporting the project!
-
----
 
 <p align="center">
-  Made with 🖤 by <a href="https://github.com/Xcyberking">Ashok Shau</a>
+  Customized and maintained by <a href="https://github.com/Xcyberking">Xcyberking</a>. Original upstream copyright notices and GPL-3.0 license are retained.
 </p>
