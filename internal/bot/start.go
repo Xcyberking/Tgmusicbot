@@ -79,15 +79,21 @@ func startHandler(c *td.Client, m *td.Message) error {
 	}
 
 	uptime := getFormattedDuration(time.Since(startTime))
+	supportLinks := ""
+	if config.SupportChannel != "" {
+		supportLinks += fmt.Sprintf("<tg-button type=\"url\" url=\"%s\">Updates</tg-button> ", config.SupportChannel)
+	}
+	if config.SupportGroup != "" {
+		supportLinks += fmt.Sprintf("<tg-button type=\"url\" url=\"%s\">Group</tg-button>", config.SupportGroup)
+	}
 	htmlText := fmt.Sprintf(
 		"<h3>%s is ready!</h3>\n"+
 			"<p><b>Uptime:</b> <code>%s</code></p>\n"+
 			"<p><i>A feature-rich music bot for your group video chats. Play your favorite tracks seamlessly.</i></p>\n\n"+
-			"<p><tg-button type=\"url\" url=\"%s\">Updates</tg-button> <tg-button type=\"url\" url=\"%s\">Group</tg-button></p>",
+			"<p>%s</p>",
 		c.Me().FirstName,
 		uptime,
-		config.SupportChannel,
-		config.SupportGroup,
+		supportLinks,
 	)
 
 	richMessage := &td.InputRichMessage{
