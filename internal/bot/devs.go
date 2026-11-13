@@ -55,7 +55,7 @@ func sendAdminPanel(c *td.Client, m *td.Message) error {
 }
 
 func adminPanelCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
-	if !cb.IsPrivate() || !isDev(c, &td.Message{SenderId: &td.MessageSenderUser{UserId: cb.SenderUserId}}) {
+	authorized := false\n\tfor _, devID := range config.DEVS {\n\t\tif devID == cb.SenderUserId {\n\t\t\tauthorized = true\n\t\t\tbreak\n\t\t}\n\t}\n\tif !cb.IsPrivate() || !authorized {
 		return cb.Answer(c, "Not authorized.", &td.CallbackAnswerOpts{ShowAlert: true})
 	}
 	switch cb.DataString() {
