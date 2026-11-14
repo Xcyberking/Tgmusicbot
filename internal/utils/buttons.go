@@ -48,32 +48,37 @@ var PlaylistBtn = cb("Playlist", "help_playlist", gotdbot.ButtonStyleDefault{})
 var AutoplayBtn = cb("Autoplay", "help_autoplay", gotdbot.ButtonStyleDefault{})
 
 var SourceCodeBtn = url("Source Code", "https://github.com/Xcyberking/Tgmusicbot", gotdbot.ButtonStylePrimary{})
-var channelBtn = url("Updates", config.SupportChannel, gotdbot.ButtonStyleDefault{})
-var groupBtn = url("Group", config.SupportGroup, gotdbot.ButtonStyleDefault{})
 
 func SupportKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
-		Rows: [][]gotdbot.InlineKeyboardButton{
-			supportButtons(),
-			{CloseBtn},
-		},
+		Rows: append(supportRows(), []gotdbot.InlineKeyboardButton{CloseBtn}),
 	}
 }
 
 func SupportBtn() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
-		Rows: [][]gotdbot.InlineKeyboardButton{
-			supportButtons(),
-		},
+		Rows: supportRows(),
 	}
 }
 
+// supportButtons is built on every call so links changed at runtime by the
+// bot owner (/setgroup, /setchannel) apply immediately. Empty links are skipped.
 func supportButtons() []gotdbot.InlineKeyboardButton {
-	buttons := []gotdbot.InlineKeyboardButton{channelBtn}
+	var buttons []gotdbot.InlineKeyboardButton
+	if config.SupportChannel != "" {
+		buttons = append(buttons, url("Updates", config.SupportChannel, gotdbot.ButtonStyleDefault{}))
+	}
 	if config.SupportGroup != "" {
-		buttons = append(buttons, groupBtn)
+		buttons = append(buttons, url("Group", config.SupportGroup, gotdbot.ButtonStyleDefault{}))
 	}
 	return buttons
+}
+
+func supportRows() [][]gotdbot.InlineKeyboardButton {
+	if buttons := supportButtons(); len(buttons) > 0 {
+		return [][]gotdbot.InlineKeyboardButton{buttons}
+	}
+	return nil
 }
 
 func SettingsKeyboard(playMode, adminMode string, cmdDelete bool, language string, autoplay bool) *gotdbot.ReplyMarkupInlineKeyboard {
@@ -216,14 +221,14 @@ func AddMeMarkup(username string) *gotdbot.ReplyMarkupInlineKeyboard {
 		gotdbot.ButtonStylePrimary{},
 	)
 
-	return &gotdbot.ReplyMarkupInlineKeyboard{
-		Rows: [][]gotdbot.InlineKeyboardButton{
-			{addMeBtn},
-			{HelpBtn},
-			supportButtons(),
-			{SourceCodeBtn},
-		},
+	rows := [][]gotdbot.InlineKeyboardButton{
+		{addMeBtn},
+		{HelpBtn},
 	}
+	rows = append(rows, supportRows()...)
+	rows = append(rows, []gotdbot.InlineKeyboardButton{SourceCodeBtn})
+
+	return &gotdbot.ReplyMarkupInlineKeyboard{Rows: rows}
 }
 
 func PlayNowButton(trackID string) gotdbot.InlineKeyboardButton {

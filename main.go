@@ -78,6 +78,9 @@ func main() {
 		panic("failed to connect database: " + err.Error())
 	}
 
+	// Owner-saved settings (support group/channel) override the environment defaults.
+	db.Instance.LoadBotSettings()
+
 	tdDir := "td"
 	_ = os.Remove(tdDir)
 	libPath := "./libtdjson.so.1.8.69"

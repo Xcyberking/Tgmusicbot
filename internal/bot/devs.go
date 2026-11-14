@@ -26,60 +26,11 @@ func adminPanelHandler(c *td.Client, m *td.Message) error {
 		_, _ = m.ReplyText(c, "Open the bot in private chat and send /panel.", nil)
 		return td.EndGroups
 	}
-	if config.OwnerId <= 0 || m.SenderID() != config.OwnerId {
+	if !isBotOwner(m.SenderID()) {
 		_, _ = m.ReplyText(c, "⛔ This admin panel is only available to the configured bot owner (OWNER_ID).", nil)
 		return nil
 	}
 	return sendAdminPanel(c, m)
-}
-
-func sendAdminPanel(c *td.Client, m *td.Message) error {
-	text := "<b>🛠 " + html.EscapeString(c.Me().FirstName) + " Admin Panel</b>\n\n" +
-		"<b>Owner access:</b> Verified\n" +
-		"<b>Available controls</b>\n" +
-		"• <code>/stats</code> — runtime, CPU, RAM, database counts\n" +
-		"• <code>/av</code> — active voice chats\n" +
-		"• <code>/broadcast</code> — reply to a message to broadcast\n" +
-		"• <code>/logger on</code> or <code>/logger off</code> — logging\n" +
-		"• <code>/leaveAll</code> — leave all groups\n" +
-		"• <code>/clearass</code> — clear assistant assignments\n\n" +
-		"Use these commands in this private chat. Group-only settings such as <code>/settings</code> must be used in a group."
-	_, err := m.ReplyText(c, text, &td.SendMessageOpts{
-		ParseMode: td.ParseModeHTML,
-		ReplyMarkup: &td.ReplyMarkupInlineKeyboard{Rows: [][]td.InlineKeyboardButton{
-			{{Text: "📊 Refresh Panel", Type: &td.InlineKeyboardButtonTypeCallback{Data: []byte("adminpanel_refresh")}}},
-			{{Text: "✖ Close", Type: &td.InlineKeyboardButtonTypeCallback{Data: []byte("adminpanel_close")}}},
-		}},
-	})
-	return err
-}
-
-func adminPanelCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) error {
-	authorized := config.OwnerId > 0 && cb.SenderUserId == config.OwnerId
-	if !cb.IsPrivate() || !authorized {
-		return cb.Answer(c, "Not authorized.", &td.CallbackAnswerOpts{ShowAlert: true})
-	}
-	switch cb.DataString() {
-	case "adminpanel_refresh":
-		_ = cb.Answer(c, "Panel refreshed.", nil)
-		_, err := cb.EditMessageText(c,
-			"<b>🛠 Admin Panel</b>\n\nOwner access verified.\n\n"+
-				"• <code>/stats</code> — runtime and database statistics\n"+
-				"• <code>/av</code> — active voice chats\n"+
-				"• <code>/broadcast</code> — reply to a message to broadcast\n"+
-				"• <code>/logger on|off</code> — logging\n"+
-				"• <code>/leaveAll</code> — leave all groups\n"+
-				"• <code>/clearass</code> — clear assistant assignments\n\n"+
-				"Group-only <code>/settings</code> must be used inside a group.",
-			&td.EditMessageTextOpts{ParseMode: td.ParseModeHTML})
-		return err
-	case "adminpanel_close":
-		_ = cb.Answer(c, "Closed.", nil)
-		_, err := cb.EditMessageText(c, "Admin panel closed. Send /panel to open it again.", nil)
-		return err
-	default:
-		return cb.Answer(c, "Unknown panel action.", nil)
-	}
 }
 
 func activeVcHandler(c *td.Client, m *td.Message) error {
