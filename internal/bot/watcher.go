@@ -10,6 +10,7 @@ package bot
 
 import (
 	"ashokshau/tgmusic/internal/cache"
+	"ashokshau/tgmusic/internal/db"
 	"ashokshau/tgmusic/internal/utils"
 
 	"fmt"
@@ -21,6 +22,10 @@ import (
 func handleVoiceChatMessage(c *td.Client, update *td.UpdateNewMessage) error {
 	m := update.Message
 	chatID := m.ChatId
+
+	if m.IsPrivate() && handleOwnerInput(c, m) {
+		return td.EndGroups
+	}
 
 	if m.IsGroup() {
 		text := fmt.Sprintf(
@@ -44,18 +49,28 @@ func handleVoiceChatMessage(c *td.Client, update *td.UpdateNewMessage) error {
 	if m.Content == nil {
 		return nil
 	}
+
 	var message string
-	switch m.Content.(type) {
+	switch content := m.Content.(type) {
 	case *td.MessageVideoChatStarted:
 		cache.ChatCache.ClearChat(chatID)
-		message = "🎙️ Video chat started!\nUse /play <song name> to play music."
+		message = "🎙️ Video chat started!\nUse /play [song name] to play music."
+		if custom := customChatMessage(c, chatID, 0, db.MsgVC); custom != "" {
+			message = custom
+		}
 	case *td.MessageVideoChatEnded:
 		cache.ChatCache.ClearChat(chatID)
 		message = "🎧 Video chat ended!\nAll queues cleared."
+	case *td.MessageChatAddMembers:
+		go sendWelcome(c, chatID, content.MemberUserIds)
+		return nil
+	case *td.MessageChatJoinByLink, *td.MessageChatJoinByRequest:
+		go sendWelcome(c, chatID, []int64{m.SenderID()})
+		return nil
 	default:
 		return nil
 	}
 
-	_, _ = c.SendMessage(chatID, message, nil)
+	_, _ = c.SendMessage(chatID, message, &td.SendMessageOpts{ParseMode: td.ParseModeHTML})
 	return td.EndGroups
 }

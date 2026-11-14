@@ -19,6 +19,7 @@ import (
 const (
 	SettingSupportGroup   = "support_group"
 	SettingSupportChannel = "support_channel"
+	SettingVideoPlayback  = "video_playback"
 )
 
 // GetBotSetting returns a bot-wide setting saved by the owner.
@@ -56,5 +57,8 @@ func (db *Database) LoadBotSettings() {
 	}
 	if v, ok := db.GetBotSetting(SettingSupportChannel); ok {
 		config.SupportChannel = v
+	}
+	if v, ok := db.GetBotSetting(SettingVideoPlayback); ok {
+		config.EnableVideoPlayback = v == "1"
 	}
 }
