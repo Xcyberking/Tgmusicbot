@@ -195,6 +195,13 @@ func (c *TelegramCalls) prepareTrackDownload(bot *td.Client, song *utils.PlayerC
 	}
 
 	dlPath, err := downloader.DlCachedTrack(song, bot)
+	if err != nil && song.IsVideo {
+		// Keep the music going: if the video can't be fetched, play the audio instead.
+		slog.Warn("[prepareTrackDownload] video download failed, falling back to audio", "track", song.Name, "error", err)
+		_, _ = reply.EditText(bot, "⚠️ Video unavailable right now, playing audio only...", nil)
+		song.IsVideo = false
+		dlPath, err = downloader.DlCachedTrack(song, bot)
+	}
 	song.FilePath = dlPath
 	if err == nil && song.FilePath == "" {
 		err = errors.New("download returned no file")
@@ -230,7 +237,7 @@ func (c *TelegramCalls) PlayNext(bot *td.Client, chatID int64, quiet ...bool) er
 		}
 	}
 	if lastTrack != "" && cache.ChatCache.GetAutoplay(chatID) {
-		return c.handleAutoplay(bot, chatID, lastTrack, silent)
+		return c.handleAutoplay(bot, chatID, lastTrack, silent, finishedTrack != nil && finishedTrack.IsVideo)
 	}
 
 	return c.handleNoSong(bot, chatID, silent)

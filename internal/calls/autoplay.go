@@ -6,6 +6,7 @@ import (
 	"ashokshau/tgmusic/internal/downloader"
 	"ashokshau/tgmusic/internal/utils"
 	"context"
+	"log/slog"
 	"math/rand"
 	"slices"
 	"time"
@@ -13,17 +14,20 @@ import (
 	td "github.com/AshokShau/gotdbot"
 )
 
-func (c *TelegramCalls) handleAutoplay(bot *td.Client, chatID int64, lastTrack string, quiet bool) error {
+// handleAutoplay queues and plays a recommended track. The optional video flag keeps
+// autoplay in video mode when the finished track was a video.
+func (c *TelegramCalls) handleAutoplay(bot *td.Client, chatID int64, lastTrack string, quiet bool, video ...bool) error {
 	history := cache.ChatCache.GetAutoplayHistory(chatID)
 	if len(history) >= int(config.AutoPlayLimit) {
 		cache.ChatCache.ClearAutoplayHistory(chatID)
 		return c.handleNoSong(bot, chatID, quiet)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	tracks, err := downloader.GetRecommendations(ctx, lastTrack, int(config.AutoPlayLimit))
 	if err != nil {
+		slog.Warn("[autoplay] failed to load recommendations", "chat_id", chatID, "seed", lastTrack, "error", err)
 		_, _ = bot.SendMessage(chatID, "Unable to load recommended tracks. Try /play to add another song.", nil)
 		return c.handleNoSong(bot, chatID, true)
 	}
@@ -42,6 +46,7 @@ func (c *TelegramCalls) handleAutoplay(bot *td.Client, chatID int64, lastTrack s
 	}
 
 	if len(candidates) == 0 {
+		slog.Info("[autoplay] no fresh candidates left", "chat_id", chatID)
 		return c.handleNoSong(bot, chatID, quiet)
 	}
 
@@ -70,6 +75,7 @@ func (c *TelegramCalls) handleAutoplay(bot *td.Client, chatID int64, lastTrack s
 		Channel:   nextTrack.Channel,
 		Views:     nextTrack.Views,
 		Platform:  platform,
+		IsVideo:   len(video) > 0 && video[0],
 		Silent:    quiet,
 	}
 

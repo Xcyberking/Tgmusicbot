@@ -44,6 +44,12 @@ func GetRecommendations(ctx context.Context, targetURL string, limit int) ([]uti
 
 	wrapper := NewDlWrapper(urlToUse)
 	recTracks, err := wrapper.GetRecommendations(ctx, urlToUse)
+	if err != nil || recTracks == nil || len(recTracks.Results) == 0 {
+		// The mix endpoint can come back empty from datacenter IPs; fall back to a title search.
+		if related := searchRelatedTracks(ctx, urlToUse, seedID, limit+2); related != nil {
+			recTracks, err = related, nil
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -76,4 +82,42 @@ func GetRecommendations(ctx context.Context, targetURL string, limit int) ([]uti
 	}
 
 	return uniqueTracks, nil
+}
+
+// fetchMixTracks loads the "RD<videoID>" mix for a seed video. The mix lives behind
+// the /next endpoint, which needs both videoId and playlistId. A client profile only
+// counts as successful when it returns playlist items, so empty answers fall through
+// to the next profile instead of ending the search.
+func fetchMixTracks(ctx context.Context, videoID string) (*utils.PlatformTracks, error) {
+	fields := map[string]any{"videoId": videoID, "playlistId": "RD" + videoID}
+
+	var tracks *utils.PlatformTracks
+	_, err := ytRequest(ctx, "/youtubei/v1/next", fields, func(data map[string]any) bool {
+		tracks = buildTrackList(extractMixPlaylistVideos(data), mapMixVideo)
+		return len(tracks.Results) > 0
+	})
+	if err == nil && tracks != nil {
+		return tracks, nil
+	}
+
+	return GetYouTubeMixPlaylist(ctx, "RD"+videoID)
+}
+
+// searchRelatedTracks finds tracks similar to a YouTube seed by searching for its title.
+func searchRelatedTracks(ctx context.Context, seedURL, seedID string, limit int) *utils.PlatformTracks {
+	if seedID == "" || !newYouTubeData(seedURL).isValid() {
+		return nil
+	}
+
+	title, err := getYouTubeTitleFromOEmbed(seedID)
+	if err != nil || title == "" {
+		return nil
+	}
+
+	tracks, err := searchYouTube(title, limit, ctx)
+	if err != nil || len(tracks) == 0 {
+		return nil
+	}
+
+	return &utils.PlatformTracks{Results: tracks}
 }

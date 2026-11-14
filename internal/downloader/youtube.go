@@ -41,6 +41,11 @@ var youtubePatterns = map[string]*regexp.Regexp{
 	"yt_shorts": regexp.MustCompile(`(?i)^(?:https?://)?(?:www\.)?youtube\.com/shorts/.*`),
 }
 
+// videoPlayerClients lists the yt-dlp YouTube player clients tried, in order, for video
+// downloads. An empty entry means yt-dlp's own defaults. Datacenter IPs are often asked to
+// sign in on the default clients, while the others usually still answer without cookies.
+var videoPlayerClients = []string{"", "android_vr", "web_embedded,tv_simply,mweb"}
+
 // newYouTubeData initializes a youTubeData instance with pre-compiled regex patterns and a cleaned query.
 func newYouTubeData(query string) *youTubeData {
 	return &youTubeData{
@@ -178,7 +183,8 @@ func (y *youTubeData) downloadTrack(info *utils.TrackInfo, video bool) (string, 
 }
 
 // buildYtdlpParams constructs the command-line parameters for yt-dlp to download media.
-func (y *youTubeData) buildYtdlpParams(videoID string, video bool) ([]string, string) {
+// playerClient optionally overrides the YouTube player clients (comma separated).
+func (y *youTubeData) buildYtdlpParams(videoID string, video bool, playerClient ...string) ([]string, string) {
 	outputTemplate := filepath.Join(config.DownloadsDir, "%(id)s.%(ext)s")
 	var cookieFile string
 
@@ -203,8 +209,13 @@ func (y *youTubeData) buildYtdlpParams(videoID string, video bool) ([]string, st
 		"-o", outputTemplate,
 	}
 
+	if len(playerClient) > 0 && playerClient[0] != "" {
+		params = append(params, "--extractor-args", "youtube:player_client="+playerClient[0])
+	}
+
 	if video {
-		formatSelector := "bestvideo[height<=720]+bestaudio/best[height<=720]"
+		// 480p keeps downloads quick and the live ffmpeg transcode light on small hosts.
+		formatSelector := "bestvideo[height<=480]+bestaudio/best[height<=480]/best"
 		params = append(params, "-f", formatSelector, "--merge-output-format", "mp4")
 	} else {
 		params = append(params, "-f", "bestaudio[ext=m4a]/bestaudio")
@@ -224,30 +235,58 @@ func (y *youTubeData) buildYtdlpParams(videoID string, video bool) ([]string, st
 }
 
 // downloadWithYtDlp downloads media from YouTube using the yt-dlp command-line tool.
+// Video downloads are retried with alternative player clients before giving up.
 func (y *youTubeData) downloadWithYtDlp(videoID string, video bool) (string, error) {
 	if videoID == "" {
 		return "", errors.New("videoID is empty")
 	}
 
-	ytdlpParams, cookieFile := y.buildYtdlpParams(videoID, video)
+	if !video {
+		return y.runYtDlp(videoID, false, "")
+	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	var lastErr error
+	for _, playerClient := range videoPlayerClients {
+		path, err := y.runYtDlp(videoID, true, playerClient)
+		if err == nil {
+			return path, nil
+		}
+
+		lastErr = err
+		slog.Warn("yt-dlp video download failed", "video_id", videoID, "player_client", playerClient, "error", err)
+		if strings.Contains(err.Error(), "timed out") {
+			break
+		}
+	}
+
+	return "", lastErr
+}
+
+// runYtDlp performs a single yt-dlp invocation.
+func (y *youTubeData) runYtDlp(videoID string, video bool, playerClient string) (string, error) {
+	ytdlpParams, cookieFile := y.buildYtdlpParams(videoID, video, playerClient)
+
+	timeout := 2 * time.Minute
+	if video {
+		timeout = 3 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, ytdlpParams[0], ytdlpParams[1:]...)
 
 	output, err := cmd.Output()
 	if err != nil {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return "", fmt.Errorf("yt-dlp timed out for video ID: %s", videoID)
+		}
+
 		if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 			stderr := string(exitErr.Stderr)
 			if cookieFile != "" && strings.Contains(stderr, "Sign in to confirm you're not a bot") {
 				_ = os.Remove(cookieFile)
 			}
 			return "", fmt.Errorf("yt-dlp failed with exit code %d: %s", exitErr.ExitCode(), stderr)
-		}
-
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return "", fmt.Errorf("yt-dlp timed out for video ID: %s", videoID)
 		}
 
 		return "", fmt.Errorf("an unexpected error occurred while downloading %s: %w", videoID, err)
@@ -310,5 +349,5 @@ func (y *youTubeData) getRecommendations(ctx context.Context, rawURL string) (*u
 		return nil, errors.New("no valid YouTube video ID found for recommendations")
 	}
 
-	return GetYouTubeMixPlaylist(ctx, "RD"+videoID)
+	return fetchMixTracks(ctx, videoID)
 }
