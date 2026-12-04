@@ -92,9 +92,11 @@ func SettingsKeyboard(playMode, adminMode string, cmdDelete bool, language strin
 		deleteText = "True"
 	}
 
-	adminText := "Everyone"
+	adminText := "Admins Only"
 	if adminMode == Admins {
-		adminText = "Admins"
+		adminText = "Admins Only"
+	} else if adminMode == Everyone {
+		adminText = "Everyone"
 	}
 
 	langText := "English"
@@ -118,7 +120,7 @@ func SettingsKeyboard(playMode, adminMode string, cmdDelete bool, language strin
 				cb(deleteText, "settings_delete", gotdbot.ButtonStyleDefault{}),
 			},
 			{
-				cb("Admin Mode ➜", "settings_main", gotdbot.ButtonStyleDefault{}),
+				cb("Who Can Control? ➜", "settings_main", gotdbot.ButtonStyleDefault{}),
 				cb(adminText, "settings_admin", gotdbot.ButtonStyleDefault{}),
 			},
 			{
