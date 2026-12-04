@@ -110,6 +110,34 @@ cp sample.env .env
 ---
 
 ## 🚀 Deployment
+### Render Deployment (Background Worker)
+
+This bot uses a persistent Telegram client and voice-chat streaming sessions. Deploy it on Render as a **Background Worker**, not as a sleeping web service.
+
+1. Open the Render Dashboard and choose **New → Blueprint**.
+2. Connect `Xcyberking/Tgmusicbot` and select the `main` branch. Render will read the included `render.yaml`.
+3. Create the worker using the Blueprint. The smallest always-on Background Worker uses Render's paid Starter compute plan; Render does not offer free Background Workers.
+4. In the worker's **Environment** settings, add the required values:
+   - `API_ID` and `API_HASH` from Telegram API development tools.
+   - `TOKEN` from your Telegram bot setup.
+   - `STRING1` for the assistant account session.
+   - `MONGO_URI` for your MongoDB database.
+   - `OWNER_ID` for the bot owner's numeric Telegram ID.
+5. Save the environment and deploy. Check **Logs** and confirm the startup message appears.
+
+Optional assistant sessions are `STRING2` through `STRING10`. Do not commit real tokens, session strings, or database credentials to GitHub. Store them only in Render Environment settings.
+
+**Important:** Voice-chat playback needs a continuously running worker. A free Render web service sleeps after inactivity and is not a reliable replacement for this worker. MongoDB is used for chat settings and playlists, so keep the database available independently.
+
+### Playback Permission Settings
+
+In a group, a Telegram group administrator can open `/settings` and use **Who Can Play?** to switch between:
+- **Admin Only** — only group administrators and users explicitly authorized by the bot can start playback.
+- **Public (Everyone)** — any group member can start playback.
+
+New chats and legacy chats without a saved playback preference default to **Admin Only**. The selected setting is stored in MongoDB and remains after bot restarts. Group administrators can change it at any time.
+
+
 
 <details>
 <summary><b>Docker Deployment (Recommended)</b></summary>
