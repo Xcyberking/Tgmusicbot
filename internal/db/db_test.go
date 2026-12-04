@@ -83,7 +83,7 @@ func TestDatabaseCacheHits(t *testing.T) {
 	chatObj := &Chats{
 		ID:        3001,
 		PlayType:  1,
-		AdminPlay: true,
+		AdminPlay: boolPtr(true),
 		AdminMode: "admin_only",
 		CmdDelete: true,
 	}
