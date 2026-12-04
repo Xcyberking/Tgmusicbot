@@ -82,9 +82,9 @@ func supportRows() [][]gotdbot.InlineKeyboardButton {
 }
 
 func SettingsKeyboard(playMode, adminMode string, cmdDelete bool, language string, autoplay bool) *gotdbot.ReplyMarkupInlineKeyboard {
-	playText := "Everyone"
+	playText := "Public (Everyone)"
 	if playMode == Admins {
-		playText = "Admins"
+		playText = "Admin Only"
 	}
 
 	deleteText := "False"
@@ -110,7 +110,7 @@ func SettingsKeyboard(playMode, adminMode string, cmdDelete bool, language strin
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
 			{
-				cb("Play Mode ➜", "settings_main", gotdbot.ButtonStyleDefault{}),
+				cb("Who Can Play? ➜", "settings_main", gotdbot.ButtonStyleDefault{}),
 				cb(playText, "settings_play", gotdbot.ButtonStyleDefault{}),
 			},
 			{
