@@ -6,6 +6,8 @@ import (
 	"time"
 )
 
+func boolPtr(value bool) *bool { return &value }
+
 func newTestDB() *Database {
 	return &Database{
 		chatCache:      cache.NewCache[*Chats](20 * time.Minute),
