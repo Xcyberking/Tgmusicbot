@@ -1,0 +1,40 @@
+# Render Blueprint for Cyber Music Bot
+# This is a long-running Telegram voice-chat bot; deploy it as a Background Worker.
+# Render Background Workers require a paid compute instance. The starter plan is the smallest always-on worker.
+services:
+  - type: worker
+    name: cyber-music-bot
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: API_ID
+        sync: false
+      - key: API_HASH
+        sync: false
+      - key: TOKEN
+        sync: false
+      - key: STRING1
+        sync: false
+      - key: MONGO_URI
+        sync: false
+      - key: OWNER_ID
+        sync: false
+      - key: LOGGER_ID
+        value: "0"
+      - key: DB_NAME
+        value: MusicBot
+      - key: API_URL
+        value: https://api.onegrab.fun
+      - key: SONG_DURATION_LIMIT
+        value: "3600"
+      - key: DEFAULT_SERVICE
+        value: youtube
+      - key: ENABLE_VPLAY
+        value: "false"
+      - key: SUPPORT_CHANNEL
+        value: https://t.me/cybermusicrobot
+      - key: SUPPORT_GROUP
+        value: ""
