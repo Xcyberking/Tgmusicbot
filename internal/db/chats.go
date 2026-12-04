@@ -24,7 +24,7 @@ import (
 type Chats struct {
 	ID                int64  `bson:"_id"`
 	PlayType          int    `bson:"play_type"`
-	AdminPlay         bool   `bson:"admin_play"`
+	AdminPlay         *bool  `bson:"admin_play"`
 	AdminMode         string `bson:"admin_mode"`
 	CmdDelete         bool   `bson:"cmd_delete"`
 	AutoDelete        bool   `bson:"auto_delete"`
@@ -70,6 +70,7 @@ func (db *Database) getChat(chatID int64) (*Chats, error) {
 }
 
 // AddChat adds a new chat to the database if it does not already exist.
+// New chats default to admin-only playback; admins can switch to public mode.
 func (db *Database) AddChat(chatID int64) error {
 	chat, _ := db.getChat(chatID)
 	if chat != nil {
@@ -79,9 +80,10 @@ func (db *Database) AddChat(chatID int64) error {
 	ctx, cancel := db.ctx()
 	defer cancel()
 
-	_, err := db.chatDB.UpdateOne(ctx, bson.M{"_id": chatID}, bson.M{"$setOnInsert": bson.M{}}, options.UpdateOne().SetUpsert(true))
+	_, err := db.chatDB.UpdateOne(ctx, bson.M{"_id": chatID}, bson.M{"$setOnInsert": bson.M{"admin_play": true}}, options.UpdateOne().SetUpsert(true))
 	if err == nil {
 		slog.Info("[DB] A new chat has been added", "id", chatID)
+		db.chatCache.Delete(toKey(chatID))
 	}
 	return err
 }
@@ -107,10 +109,11 @@ func (db *Database) SetPlayType(chatID int64, playType int) error {
 
 func (db *Database) GetPlayMode(chatID int64) bool {
 	chat, _ := db.getChat(chatID)
-	if chat == nil {
-		return false
+	// Missing records and legacy records without admin_play default to Admin Only.
+	if chat == nil || chat.AdminPlay == nil {
+		return true
 	}
-	return chat.AdminPlay
+	return *chat.AdminPlay
 }
 
 func (db *Database) SetPlayMode(chatID int64, adminPlay bool) error {
