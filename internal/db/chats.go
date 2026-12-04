@@ -129,8 +129,9 @@ func (db *Database) SetPlayMode(chatID int64, adminPlay bool) error {
 
 func (db *Database) GetAdminMode(chatID int64) string {
 	chat, _ := db.getChat(chatID)
+	// Playback controls and admin commands default to administrators only.
 	if chat == nil || chat.AdminMode == "" {
-		return utils.Everyone
+		return utils.Admins
 	}
 	return chat.AdminMode
 }
