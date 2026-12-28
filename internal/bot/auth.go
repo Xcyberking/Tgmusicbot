@@ -11,6 +11,7 @@ package bot
 import (
 	"ashokshau/tgmusic/internal/cache"
 	"ashokshau/tgmusic/internal/db"
+	"ashokshau/tgmusic/internal/utils"
 	"fmt"
 	"strings"
 
@@ -54,7 +55,7 @@ func authListHandler(c *td.Client, m *td.Message) error {
 	}
 
 	var text strings.Builder
-	text.WriteString("<b>Authorized Users</b>\n\n")
+	text.WriteString("🔑 <b>" + utils.SC("Authorized Users") + "</b>\n\n")
 
 	for _, userID := range authUsers {
 		fmt.Fprintf(
@@ -106,8 +107,8 @@ func addAuthHandler(c *td.Client, m *td.Message) error {
 
 	_, err = m.ReplyText(
 		c,
-		fmt.Sprintf("User %d has been authorized.", userID),
-		nil,
+		fmt.Sprintf("✅ %s <code>%d</code> %s", utils.SC("User"), userID, utils.SC("has been authorized.")),
+		replyOpts,
 	)
 	return err
 }
@@ -148,6 +149,6 @@ func removeAuthHandler(c *td.Client, m *td.Message) error {
 		return td.EndGroups
 	}
 
-	_, err = m.ReplyText(c, fmt.Sprintf("User %d has been removed from the authorized list.", userID), nil)
+	_, err = m.ReplyText(c, fmt.Sprintf("🗑 %s <code>%d</code> %s", utils.SC("User"), userID, utils.SC("has been removed from authorized list.")), replyOpts)
 	return err
 }

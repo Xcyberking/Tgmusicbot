@@ -10,9 +10,7 @@ package db
 
 import (
 	"ashokshau/tgmusic/internal/config"
-
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"strings"
 )
 
 // Keys for owner-editable bot settings stored in the database.
@@ -25,29 +23,20 @@ const (
 // GetBotSetting returns a bot-wide setting saved by the owner.
 // The second value is false when the setting was never saved.
 func (db *Database) GetBotSetting(key string) (string, bool) {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	var doc struct {
-		Value string `bson:"value"`
-	}
-	if err := db.cacheDB.FindOne(ctx, bson.M{"_id": "setting_" + key}).Decode(&doc); err != nil {
+	doc, err := db.loadDoc(collCache, botSettingsKey+key)
+	if err != nil || doc == nil {
 		return "", false
 	}
-	return doc.Value, true
+	value, ok := doc["value"].(string)
+	if !ok {
+		return "", false
+	}
+	return value, true
 }
 
 // SetBotSetting saves a bot-wide setting. An empty value clears it.
 func (db *Database) SetBotSetting(key, value string) error {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	_, err := db.cacheDB.UpdateOne(ctx,
-		bson.M{"_id": "setting_" + key},
-		bson.M{"$set": bson.M{"value": value}},
-		options.UpdateOne().SetUpsert(true),
-	)
-	return err
+	return db.setFields(collCache, botSettingsKey+key, map[string]any{"value": value})
 }
 
 // LoadBotSettings applies owner-saved settings over the environment defaults.
@@ -60,5 +49,15 @@ func (db *Database) LoadBotSettings() {
 	}
 	if v, ok := db.GetBotSetting(SettingVideoPlayback); ok {
 		config.EnableVideoPlayback = v == "1"
+	}
+
+	// One-time migration: the owner asked for /vplay to be enabled by default.
+	// It is applied once so the panel toggle keeps working afterwards.
+	if _, done := db.GetBotSetting("vplay_migration_v1"); !done {
+		if strings.EqualFold(strings.TrimSpace(config.EnableVideoPlaybackEnv), "true") {
+			config.EnableVideoPlayback = true
+			_ = db.SetBotSetting(SettingVideoPlayback, "1")
+		}
+		_ = db.SetBotSetting("vplay_migration_v1", "1")
 	}
 }

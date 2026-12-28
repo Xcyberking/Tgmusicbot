@@ -778,13 +778,13 @@ func (c *TelegramCalls) Unmute(chatId int64) (bool, error) {
 }
 
 func (c *TelegramCalls) SeekStream(bot *gotdbot.Client, chatId int64, seekSec int) error {
-	if seekSec < 0 {
-		return errors.New("seek position must be >= 0")
-	}
-
 	track := cache.ChatCache.GetPlayingTrack(chatId)
 	if track == nil {
-		return errors.New("no playing track found in chat")
+		return errors.New("nothing is playing right now")
+	}
+
+	if track.Duration <= 0 {
+		return errors.New("this track cannot be seeked")
 	}
 
 	currTime, err := c.PlayedTime(chatId)
@@ -793,9 +793,11 @@ func (c *TelegramCalls) SeekStream(bot *gotdbot.Client, chatId int64, seekSec in
 	}
 
 	toSeek := int(currTime) + seekSec
-
-	if toSeek < 0 || track.Duration <= 0 {
-		return errors.New("invalid seek position or duration. The position must be positive and the duration must be greater than 0")
+	if toSeek < 0 {
+		toSeek = 0
+	}
+	if toSeek >= int(track.Duration) {
+		return errors.New("cannot seek past the end of the track")
 	}
 
 	c.setPlayedTimeOffset(chatId, uint64(toSeek))

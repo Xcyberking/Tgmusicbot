@@ -22,10 +22,10 @@ func checkBotAdmin(c *td.Client, chatID int64, replyErr func(msg string)) bool {
 	botStatus, err := cache.GetUserAdmin(c, chatID, c.Me().Id, false)
 	if err != nil {
 		if strings.Contains(err.Error(), "is not an administrator in chat") {
-			replyErr("Bot is not an administrator in this chat. Please promote the bot with invite users permission.")
+			replyErr("⚠️ " + utils.SC("Bot is not an administrator in this chat. Please promote me with invite users permission."))
 		} else {
 			c.Logger.Warn("GetUserAdmin error", "error", err)
-			replyErr("Unable to verify bot administrator status.")
+			replyErr("⚠️ " + utils.SC("Unable to verify bot administrator status."))
 		}
 		return false
 	}
@@ -35,12 +35,12 @@ func checkBotAdmin(c *td.Client, chatID int64, replyErr func(msg string)) bool {
 		return true
 	case *td.ChatMemberStatusAdministrator:
 		if s.Rights == nil || !s.Rights.CanInviteUsers {
-			replyErr("The bot does not have permission to invite users.")
+			replyErr("⚠️ " + utils.SC("The bot does not have permission to invite users."))
 			return false
 		}
 		return true
 	default:
-		replyErr("Bot is not an administrator in this chat. Use /reload to refresh admin cache.")
+		replyErr("⚠️ " + utils.SC("Bot is not an administrator in this chat. Use /reload to refresh admin cache."))
 		return false
 	}
 }
@@ -55,7 +55,6 @@ func deleteCmd(c *td.Client, m *td.Message) {
 }
 
 func adminMode(c *td.Client, m *td.Message) bool {
-
 	if m.IsPrivate() {
 		return false
 	}
@@ -68,6 +67,10 @@ func adminMode(c *td.Client, m *td.Message) bool {
 
 	deleteCmd(c, m)
 
+	if !enforceForceJoin(c, m) {
+		return false
+	}
+
 	userID := m.SenderID()
 	switch db.Instance.GetAdminMode(chatID) {
 	case utils.Everyone:
@@ -76,10 +79,10 @@ func adminMode(c *td.Client, m *td.Message) bool {
 		if db.Instance.IsAdmin(chatID, userID) || db.Instance.IsAuthUser(chatID, userID) {
 			return true
 		}
-		_, _ = m.ReplyText(c, "You must be an administrator to use this command.", nil)
+		_, _ = m.ReplyText(c, "🛡 "+utils.SC("You must be an administrator to use this command."), nil)
 		return false
 	default:
-		_, _ = m.ReplyText(c, "You are not authorized to use this command.", nil)
+		_, _ = m.ReplyText(c, "⛔ "+utils.SC("You are not authorized to use this command."), nil)
 		return false
 	}
 }
@@ -95,6 +98,10 @@ func adminModeCB(c *td.Client, cb *td.UpdateNewCallbackQuery) bool {
 		return false
 	}
 
+	if !enforceForceJoinCB(c, cb) {
+		return false
+	}
+
 	userID := cb.SenderUserId
 	switch db.Instance.GetAdminMode(chatID) {
 	case utils.Everyone:
@@ -103,10 +110,10 @@ func adminModeCB(c *td.Client, cb *td.UpdateNewCallbackQuery) bool {
 		if db.Instance.IsAdmin(chatID, userID) || db.Instance.IsAuthUser(chatID, userID) {
 			return true
 		}
-		_ = cb.Answer(c, "You must be an administrator to use this action.", &td.CallbackAnswerOpts{ShowAlert: true})
+		_ = cb.Answer(c, "🛡 "+utils.SC("You must be an administrator to use this action."), &td.CallbackAnswerOpts{ShowAlert: true})
 		return false
 	default:
-		_ = cb.Answer(c, "You are not authorized to use this action.", &td.CallbackAnswerOpts{ShowAlert: true})
+		_ = cb.Answer(c, "⛔ "+utils.SC("You are not authorized to use this action."), &td.CallbackAnswerOpts{ShowAlert: true})
 		return false
 	}
 }
@@ -124,6 +131,10 @@ func playMode(c *td.Client, m *td.Message) bool {
 
 	deleteCmd(c, m)
 
+	if !enforceForceJoin(c, m) {
+		return false
+	}
+
 	if db.Instance.GetPlayMode(chatID) {
 		admins, err := cache.GetAdmins(c, chatID, false)
 		if err != nil {
@@ -136,7 +147,7 @@ func playMode(c *td.Client, m *td.Message) bool {
 			return SenderID(a.MemberId) == senderID
 		})
 		if !admin && !db.Instance.IsAuthUser(chatID, senderID) {
-			_, _ = m.ReplyText(c, "Play mode is enabled. Only administrators and authorized users can start playback.", nil)
+			_, _ = m.ReplyText(c, "🛡 "+utils.SC("Play mode is enabled. Only admins and authorized users can start playback."), nil)
 			return false
 		}
 	}

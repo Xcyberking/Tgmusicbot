@@ -11,7 +11,9 @@ package bot
 import (
 	"ashokshau/tgmusic/internal/cache"
 	"ashokshau/tgmusic/internal/messaging"
+	"ashokshau/tgmusic/internal/utils"
 	"fmt"
+	"html"
 	"strconv"
 
 	td "github.com/AshokShau/gotdbot"
@@ -25,24 +27,28 @@ func loopHandler(c *td.Client, m *td.Message) error {
 	chatID := m.ChatId
 
 	if !cache.ChatCache.IsActive(chatID) {
-		_, err := m.ReplyText(c, "There is no active playback in the video chat.", nil)
+		_, err := m.ReplyText(c, "💤 "+utils.SC("There is no active playback in the video chat."), nil)
 		return err
 	}
 
 	args := Args(m)
 	if args == "" {
-		_, err := m.ReplyText(c, "<b>Loop Control</b>\n\n<b>Usage:</b> <code>/loop [count]</code>\n0 to disable looping\n1-10 to set the number of repeats", &td.SendMessageOpts{ParseMode: "HTML"})
+		_, err := m.ReplyText(c,
+			fmt.Sprintf("🔁 <b>%s</b>\n\n<blockquote>◈ <b>%s:</b> <code>/loop [0-10]</code>\n◈ <code>0</code> — %s\n◈ <code>1-10</code> — %s</blockquote>",
+				utils.SC("Loop Control"), utils.SC("Usage"), utils.SC("disable looping"), utils.SC("repeat count")),
+			&td.SendMessageOpts{ParseMode: "HTML"},
+		)
 		return err
 	}
 
 	argsInt, err := strconv.Atoi(args)
 	if err != nil {
-		_, _ = m.ReplyText(c, "Invalid loop value. Please provide a number between 0 and 10.", nil)
+		_, _ = m.ReplyText(c, "⚠️ "+utils.SC("Invalid loop value. Enter a number between 0 and 10."), nil)
 		return nil
 	}
 
 	if argsInt < 0 || argsInt > 10 {
-		_, err = m.ReplyText(c, "Loop count must be between 0 and 10.", nil)
+		_, err = m.ReplyText(c, "⚠️ "+utils.SC("Loop count must be between 0 and 10."), nil)
 		return err
 	}
 
@@ -50,11 +56,11 @@ func loopHandler(c *td.Client, m *td.Message) error {
 
 	var action string
 	if argsInt == 0 {
-		action = "Looping has been disabled"
+		action = utils.SC("Looping disabled")
 	} else {
-		action = fmt.Sprintf("Looping has been set to %d time(s)", argsInt)
+		action = fmt.Sprintf("%s <code>%dx</code>", utils.SC("Looping set to"), argsInt)
 	}
 
-	_, err = messaging.Reply(c, m, fmt.Sprintf("%s.\nChanged by: %s", action, firstName(c, m)), nil)
+	_, err = messaging.Reply(c, m, fmt.Sprintf("🔁 <b>%s</b>\n◈ <b>%s:</b> %s", action, utils.SC("By"), html.EscapeString(firstName(c, m))), replyOpts)
 	return err
 }

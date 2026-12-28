@@ -10,6 +10,7 @@ package bot
 
 import (
 	"ashokshau/tgmusic/internal/db"
+	"ashokshau/tgmusic/internal/utils"
 	"fmt"
 	"os"
 	"runtime"
@@ -175,7 +176,7 @@ func statsHandler(c *td.Client, m *td.Message) error {
 	}
 
 	msg := m
-	sysMsg, err := msg.ReplyText(c, "Collecting system statistics...", nil)
+	sysMsg, err := msg.ReplyText(c, "📊 "+utils.SC("Collecting system statistics..."), nil)
 	if err != nil {
 		return err
 	}
@@ -185,53 +186,53 @@ func statsHandler(c *td.Client, m *td.Message) error {
 	chats, _ := db.Instance.GetAllChats()
 	users, _ := db.Instance.GetAllUsers()
 
-	memLine := fmt.Sprintf("• Ram usage: %s\n", stats.AppMemUsed)
+	memLine := fmt.Sprintf("◈ %s: <code>%s</code>\n", utils.SC("RAM Usage"), stats.AppMemUsed)
 	if stats.MemLimit != "" {
-		memLine = fmt.Sprintf("• Ram usage: %s | %s\n", stats.AppMemUsed, stats.MemLimit)
+		memLine = fmt.Sprintf("◈ %s: <code>%s / %s</code>\n", utils.SC("RAM Usage"), stats.AppMemUsed, stats.MemLimit)
 	}
 
 	text := fmt.Sprintf(
-		"<b>%s — Runtime Status</b>\n"+
-			"────────────────────────────────────\n\n"+
-			"<b>System</b>\n"+
-			"• CPU usage: %s (%d cores)\n"+
-			"• Ram usage: %s | %s\n"+
-			"• Storage: %s | %s\n\n"+
-			"<b>Application</b>\n"+
-			"• Uptime: %s\n"+
-			"• Goroutines: %d\n"+
-			"• Go Version: %s\n"+
-			"• CPU usage: %s\n"+
+		"╭─────────────────────────╮\n"+
+			"│ 📊 <b>%s — %s</b>\n"+
+			"╰─────────────────────────╯\n\n"+
+			"<blockquote><b>🖥 %s</b>\n"+
+			"◈ %s: <code>%s</code> (%d %s)\n"+
+			"◈ %s: <code>%s / %s</code>\n"+
+			"◈ %s: <code>%s / %s</code></blockquote>\n\n"+
+			"<blockquote><b>⚡ %s</b>\n"+
+			"◈ %s: <code>%s</code>\n"+
+			"◈ %s: <code>%d</code>\n"+
+			"◈ %s: <code>%s</code>\n"+
+			"◈ %s: <code>%s</code>\n"+
 			"%s"+
-			"• Heap: %s\n"+
-			"• GC Runs: %d (pause %s)\n\n"+
-			"<b>Database</b>\n"+
-			"• Chats: %d\n"+
-			"• Users: %d\n\n"+
-			"────────────────────────────────────",
+			"◈ %s: <code>%s</code>\n"+
+			"◈ %s: <code>%d</code> (%s)</blockquote>\n\n"+
+			"<blockquote><b>🗄 %s</b>\n"+
+			"◈ %s: <code>%d</code>\n"+
+			"◈ %s: <code>%d</code></blockquote>",
 
-		c.Me().FirstName,
+		utils.SC(c.Me().FirstName),
+		utils.SC("Runtime Status"),
 
-		stats.SystemCPU,
-		stats.CPUCores,
-		stats.SystemMemUsed,
-		stats.SystemMemTotal,
-		stats.DiskUsed,
-		stats.DiskTotal,
+		utils.SC("System"),
+		utils.SC("CPU"), stats.SystemCPU, stats.CPUCores, utils.SC("cores"),
+		utils.SC("RAM"), stats.SystemMemUsed, stats.SystemMemTotal,
+		utils.SC("Storage"), stats.DiskUsed, stats.DiskTotal,
 
-		stats.Uptime,
-		stats.Goroutines,
-		stats.GoVersion,
-		stats.AppCPU,
+		utils.SC("Application"),
+		utils.SC("Uptime"), stats.Uptime,
+		utils.SC("Goroutines"), stats.Goroutines,
+		utils.SC("Go Version"), stats.GoVersion,
+		utils.SC("App CPU"), stats.AppCPU,
 
 		memLine,
 
-		stats.AppHeap,
-		stats.GCCount,
-		stats.GCPause,
+		utils.SC("Heap"), stats.AppHeap,
+		utils.SC("GC Runs"), stats.GCCount, stats.GCPause,
 
-		len(chats),
-		len(users),
+		utils.SC("Database"),
+		utils.SC("Chats"), len(chats),
+		utils.SC("Users"), len(users),
 	)
 
 	_, _ = sysMsg.EditText(c, text, &td.EditMessageTextOpts{ParseMode: "HTML"})

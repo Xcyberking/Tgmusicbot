@@ -54,13 +54,15 @@ func handleVoiceChatMessage(c *td.Client, update *td.UpdateNewMessage) error {
 	switch content := m.Content.(type) {
 	case *td.MessageVideoChatStarted:
 		cache.ChatCache.ClearChat(chatID)
-		message = "🎙️ Video chat started!\nUse /play [song name] to play music."
+		cache.PlayerMessages.Delete(chatID)
+		message = "🎙 <b>" + utils.SC("Video Chat Started!") + "</b>\n◈ " + utils.SC("Use /play [song name] to start streaming.")
 		if custom := customChatMessage(c, chatID, 0, db.MsgVC); custom != "" {
 			message = custom
 		}
 	case *td.MessageVideoChatEnded:
 		cache.ChatCache.ClearChat(chatID)
-		message = "🎧 Video chat ended!\nAll queues cleared."
+		cache.PlayerMessages.Delete(chatID)
+		message = "🎧 <b>" + utils.SC("Video Chat Ended!") + "</b>\n◈ " + utils.SC("All queues have been cleared.")
 	case *td.MessageChatAddMembers:
 		go sendWelcome(c, chatID, content.MemberUserIds)
 		return nil

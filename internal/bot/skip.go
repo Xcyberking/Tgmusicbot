@@ -12,6 +12,7 @@ import (
 	"ashokshau/tgmusic/internal/cache"
 	"ashokshau/tgmusic/internal/calls"
 	"ashokshau/tgmusic/internal/messaging"
+	"ashokshau/tgmusic/internal/utils"
 
 	td "github.com/AshokShau/gotdbot"
 )
@@ -23,10 +24,11 @@ func skipHandler(c *td.Client, m *td.Message) error {
 	chatID := m.ChatId
 
 	if !cache.ChatCache.IsActive(chatID) {
-		_, _ = m.ReplyText(c, "The bot is not streaming in the video chat.", nil)
+		_, _ = m.ReplyText(c, "💤 "+utils.SC("The bot is not streaming in the video chat."), nil)
 		return nil
 	}
 
+	cache.PlayerMessages.Delete(chatID)
 	_ = calls.Calls.PlayNext(c, chatID, messaging.SilentCommand(m))
 	return nil
 }

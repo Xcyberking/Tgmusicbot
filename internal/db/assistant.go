@@ -9,12 +9,7 @@
 package db
 
 import (
-	"errors"
 	"log/slog"
-
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 // GetAssistant retrieves the index of the assistant for a chat.
@@ -24,91 +19,77 @@ func (db *Database) GetAssistant(chatID int64) (int, error) {
 	if cached, ok := db.assistantCache.Get(key); ok {
 		return cached, nil
 	}
-	var doc struct {
-		Num int `bson:"num"`
-	}
 
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	err := db.assistantDB.FindOne(ctx, bson.M{"_id": chatID}).Decode(&doc)
+	doc, err := db.loadDoc(collAssistant, key)
 	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return -1, nil
-		}
 		return -1, err
 	}
-	db.assistantCache.Set(key, doc.Num)
-	return doc.Num, nil
+	if doc == nil {
+		return -1, nil
+	}
+
+	num := toInt(doc["num"])
+	db.assistantCache.Set(key, num)
+	return num, nil
 }
 
 // SetAssistant sets the assistant index for a given chat.
 func (db *Database) SetAssistant(chatID int64, num int) error {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	_, err := db.assistantDB.UpdateOne(ctx, bson.M{"_id": chatID}, bson.M{"$set": bson.M{"num": num}}, options.UpdateOne().SetUpsert(true))
-	if err == nil {
-		db.assistantCache.Set(toKey(chatID), num)
+	if err := db.setFields(collAssistant, toKey(chatID), map[string]any{"num": num}); err != nil {
+		return err
 	}
-
-	return err
+	db.assistantCache.Set(toKey(chatID), num)
+	return nil
 }
 
 // RemoveAssistant removes the assistant from a chat's settings.
 func (db *Database) RemoveAssistant(chatID int64) error {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	_, err := db.assistantDB.DeleteOne(ctx, bson.M{"_id": chatID})
-	if err == nil {
-		db.assistantCache.Delete(toKey(chatID))
+	if _, err := db.deleteDoc(collAssistant, toKey(chatID)); err != nil {
+		return err
 	}
-	return err
+	db.assistantCache.Delete(toKey(chatID))
+	return nil
 }
 
 // AssignAssistant attempts to set the assistant for a chat if it is not currently set.
 func (db *Database) AssignAssistant(chatID int64, proposedAssistant int) (int, error) {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	filter := bson.M{
-		"_id": chatID,
-		"$or": bson.A{
-			bson.M{"num": bson.M{"$exists": false}},
-			bson.M{"num": -1},
-		},
-	}
-	update := bson.M{"$set": bson.M{"num": proposedAssistant}}
-	opts := options.UpdateOne().SetUpsert(true)
-
-	result, err := db.assistantDB.UpdateOne(ctx, filter, update, opts)
+	db.mu.Lock()
+	key := toKey(chatID)
+	doc, err := db.loadDoc(collAssistant, key)
 	if err != nil {
-		if mongo.IsDuplicateKeyError(err) {
-			return db.GetAssistant(chatID)
-		}
+		db.mu.Unlock()
 		return -1, err
 	}
 
-	if result.ModifiedCount > 0 || result.UpsertedCount > 0 {
-		db.assistantCache.Set(toKey(chatID), proposedAssistant)
-		return proposedAssistant, nil
+	if doc == nil {
+		doc = map[string]any{}
+	}
+	current, has := doc["num"]
+	if has && toInt(current) != -1 {
+		db.mu.Unlock()
+		db.assistantCache.Set(key, toInt(current))
+		return toInt(current), nil
 	}
 
-	return db.GetAssistant(chatID)
+	doc["num"] = proposedAssistant
+	if err = db.saveDoc(collAssistant, key, doc); err != nil {
+		db.mu.Unlock()
+		return -1, err
+	}
+	db.mu.Unlock()
+
+	db.assistantCache.Set(key, proposedAssistant)
+	return proposedAssistant, nil
 }
 
 // ClearAllAssistants removes all assistant assignments.
 func (db *Database) ClearAllAssistants() (int64, error) {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	result, err := db.assistantDB.DeleteMany(ctx, bson.M{})
+	deleted, err := db.deleteCollection(collAssistant)
 	if err != nil {
 		slog.Info("[DB] Error clearing assistants", "error", err)
 		return 0, err
 	}
 
 	db.assistantCache.Clear()
-	return result.DeletedCount, nil
+	return deleted, nil
 }

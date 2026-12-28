@@ -11,41 +11,24 @@ package db
 import (
 	"ashokshau/tgmusic/internal/cache"
 	"slices"
-
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 // AddAuthUser adds a user to the list of authorized users for a chat.
 func (db *Database) AddAuthUser(chatID, userID int64) error {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	_, err := db.authDB.UpdateOne(ctx,
-		bson.M{"_id": chatID},
-		bson.M{"$addToSet": bson.M{"user_ids": userID}},
-		options.UpdateOne().SetUpsert(true),
-	)
-
-	if err == nil {
-		db.authCache.Delete(toKey(chatID))
+	if err := db.addToSet(collAuth, toKey(chatID), "user_ids", userID); err != nil {
+		return err
 	}
-	return err
+	db.authCache.Delete(toKey(chatID))
+	return nil
 }
 
 // RemoveAuthUser removes a user from the list of authorized users for a chat.
 func (db *Database) RemoveAuthUser(chatID, userID int64) error {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	_, err := db.authDB.UpdateOne(ctx,
-		bson.M{"_id": chatID},
-		bson.M{"$pull": bson.M{"user_ids": userID}},
-	)
-	if err == nil {
-		db.authCache.Delete(toKey(chatID))
+	if err := db.pullArrayValue(collAuth, toKey(chatID), "user_ids", userID); err != nil {
+		return err
 	}
-	return err
+	db.authCache.Delete(toKey(chatID))
+	return nil
 }
 
 // GetAuthUsers retrieves a list of all authorized users for a chat.
@@ -55,18 +38,14 @@ func (db *Database) GetAuthUsers(chatID int64) []int64 {
 		return cached
 	}
 
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	var doc struct {
-		UserIDs []int64 `bson:"user_ids"`
-	}
-	err := db.authDB.FindOne(ctx, bson.M{"_id": chatID}).Decode(&doc)
-	if err != nil {
+	doc, err := db.loadDoc(collAuth, key)
+	if err != nil || doc == nil {
 		return []int64{}
 	}
-	db.authCache.Set(key, doc.UserIDs)
-	return doc.UserIDs
+
+	users := toInt64Slice(doc["user_ids"])
+	db.authCache.Set(key, users)
+	return users
 }
 
 // IsAuthUser checks if a specific user is in the list of authorized users for a chat.

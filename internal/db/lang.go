@@ -8,14 +8,7 @@
 
 package db
 
-import (
-	"context"
-	"errors"
-
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
-)
+import "context"
 
 // GetLanguage retrieves the language code for a chat.
 func (db *Database) GetLanguage(chatID int64) (string, error) {
@@ -24,33 +17,30 @@ func (db *Database) GetLanguage(chatID int64) (string, error) {
 		return cached, nil
 	}
 
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	var doc struct {
-		Lang string `bson:"lang"`
-	}
-	err := db.langDB.FindOne(ctx, bson.M{"_id": chatID}).Decode(&doc)
+	doc, err := db.loadDoc(collLang, key)
 	if err != nil {
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			return "en", nil
-		}
 		return "", err
 	}
-	db.langCache.Set(key, doc.Lang)
-	return doc.Lang, nil
+	if doc == nil {
+		return "en", nil
+	}
+
+	lang, ok := doc["lang"].(string)
+	if !ok || lang == "" {
+		return "en", nil
+	}
+	db.langCache.Set(key, lang)
+	return lang, nil
 }
 
 // SetLanguage sets the language code for a chat.
 func (db *Database) SetLanguage(ctx context.Context, chatID int64, langCode string) error {
-	_, err := db.langDB.UpdateOne(ctx,
-		bson.M{"_id": chatID},
-		bson.M{"$set": bson.M{"lang": langCode}},
-		options.UpdateOne().SetUpsert(true),
-	)
-
-	if err == nil {
-		db.langCache.Set(toKey(chatID), langCode)
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	return err
+	if err := db.setFields(collLang, toKey(chatID), map[string]any{"lang": langCode}); err != nil {
+		return err
+	}
+	db.langCache.Set(toKey(chatID), langCode)
+	return nil
 }

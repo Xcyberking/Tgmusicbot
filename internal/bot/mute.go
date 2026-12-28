@@ -14,6 +14,7 @@ import (
 	"ashokshau/tgmusic/internal/messaging"
 	"ashokshau/tgmusic/internal/utils"
 	"fmt"
+	"html"
 
 	td "github.com/AshokShau/gotdbot"
 )
@@ -29,16 +30,32 @@ func muteHandler(c *td.Client, m *td.Message) error {
 
 	chatID := m.ChatId
 	if !cache.ChatCache.IsActive(chatID) {
-		_, err := m.ReplyText(c, "There is no active playback in the video chat.", nil)
+		_, err := m.ReplyText(c, "💤 "+utils.SC("There is no active playback in the video chat."), nil)
 		return err
 	}
 
 	if _, err := calls.Calls.Mute(chatID); err != nil {
-		_, err = m.ReplyText(c, fmt.Sprintf("Failed to mute the playback: %s", err.Error()), nil)
+		_, err = m.ReplyText(c, fmt.Sprintf("⚠️ %s: %s", utils.SC("Failed to mute playback"), err.Error()), nil)
 		return err
 	}
 
-	_, err := messaging.Reply(c, m, fmt.Sprintf("Playback has been muted by %s.", firstName(c, m)), &td.SendMessageOpts{ReplyMarkup: utils.ControlButtons("mute")})
+	cache.PlayerMessages.SetMuted(chatID, true)
+	status := cache.PlayerMessages.Status(chatID)
+	if status != "paused" {
+		status = "muted"
+		cache.PlayerMessages.SetStatus(chatID, "muted")
+	}
+	track := cache.ChatCache.GetPlayingTrack(chatID)
+	state := buildPlayerState(chatID, track, status)
+
+	_, err := messaging.Reply(
+		c, m,
+		fmt.Sprintf("🔇 <b>%s</b>\n◈ <b>%s:</b> %s", utils.SC("Stream Muted"), utils.SC("By"), html.EscapeString(firstName(c, m))),
+		&td.SendMessageOpts{
+			ParseMode:   "HTML",
+			ReplyMarkup: utils.ControlButtonsWithState(controlModeForState(state), track, state),
+		},
+	)
 	return err
 }
 
@@ -53,15 +70,31 @@ func unmuteHandler(c *td.Client, m *td.Message) error {
 
 	chatID := m.ChatId
 	if !cache.ChatCache.IsActive(chatID) {
-		_, err := m.ReplyText(c, "There is no active playback in the video chat.", nil)
+		_, err := m.ReplyText(c, "💤 "+utils.SC("There is no active playback in the video chat."), nil)
 		return err
 	}
 
 	if _, err := calls.Calls.Unmute(chatID); err != nil {
-		_, err = m.ReplyText(c, fmt.Sprintf("Failed to unmute the playback: %s", err.Error()), nil)
+		_, err = m.ReplyText(c, fmt.Sprintf("⚠️ %s: %s", utils.SC("Failed to unmute playback"), err.Error()), nil)
 		return err
 	}
 
-	_, err := messaging.Reply(c, m, fmt.Sprintf("Playback has been unmuted by %s.", firstName(c, m)), &td.SendMessageOpts{ReplyMarkup: utils.ControlButtons("unmute")})
+	cache.PlayerMessages.SetMuted(chatID, false)
+	status := cache.PlayerMessages.Status(chatID)
+	if status != "paused" {
+		status = "playing"
+		cache.PlayerMessages.SetStatus(chatID, "playing")
+	}
+	track := cache.ChatCache.GetPlayingTrack(chatID)
+	state := buildPlayerState(chatID, track, status)
+
+	_, err := messaging.Reply(
+		c, m,
+		fmt.Sprintf("🔊 <b>%s</b>\n◈ <b>%s:</b> %s", utils.SC("Stream Unmuted"), utils.SC("By"), html.EscapeString(firstName(c, m))),
+		&td.SendMessageOpts{
+			ParseMode:   "HTML",
+			ReplyMarkup: utils.ControlButtonsWithState(controlModeForState(state), track, state),
+		},
+	)
 	return err
 }

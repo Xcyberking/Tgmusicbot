@@ -40,7 +40,7 @@ func vPlayHandler(c *td.Client, m *td.Message) error {
 	}
 
 	if !config.EnableVideoPlayback {
-		_, _ = m.ReplyText(c, "🎥 Video playback is currently disabled.\n\nAs more people use the bot, video streaming can sometimes cause lag and reduce music quality in voice chats. To ensure a smooth listening experience for everyone, this feature has been turned off for now.\n\nThanks for your support and understanding ❤️", nil)
+		_, _ = m.ReplyText(c, "🎥 "+utils.BoldSC("Video playback is currently disabled.")+"\n\n<blockquote>"+utils.SC("To keep music quality smooth and lag-free in voice chats, video streaming has been turned off for now.")+"</blockquote>\n\n<i>⚡ "+utils.SC("Thanks for your support")+" ❤️</i>", &td.SendMessageOpts{ParseMode: "HTML"})
 		return td.EndGroups
 	}
 	return handlePlay(c, m, true, false)
@@ -62,7 +62,7 @@ func fVPlayHandler(c *td.Client, m *td.Message) error {
 	}
 
 	if !config.EnableVideoPlayback {
-		_, _ = m.ReplyText(c, "🎥 Video playback is currently disabled.\n\nAs more people use the bot, video streaming can sometimes cause lag and reduce music quality in voice chats. To ensure a smooth listening experience for everyone, this feature has been turned off for now.\n\nThanks for your support and understanding ❤️", nil)
+		_, _ = m.ReplyText(c, "🎥 "+utils.BoldSC("Video playback is currently disabled.")+"\n\n<blockquote>"+utils.SC("To keep music quality smooth and lag-free in voice chats, video streaming has been turned off for now.")+"</blockquote>\n\n<i>⚡ "+utils.SC("Thanks for your support")+" ❤️</i>", &td.SendMessageOpts{ParseMode: "HTML"})
 		return td.EndGroups
 	}
 	return handlePlay(c, m, true, true)
@@ -72,7 +72,7 @@ func handlePlay(c *td.Client, m *td.Message, isVideo bool, force bool) error {
 	chatID := m.ChatId
 
 	if queueLen := cache.ChatCache.GetQueueLength(chatID); queueLen > 10 {
-		_, _ = m.ReplyText(c, "Queue is full (max 10 tracks). Use /end to clear.", nil)
+		_, _ = m.ReplyText(c, "⚠️ "+utils.SC("Queue is full (max 10 tracks). Use /end to clear."), nil)
 		return td.EndGroups
 	}
 
@@ -134,7 +134,7 @@ func handlePlay(c *td.Client, m *td.Message, isVideo bool, force bool) error {
 			if _, adminErr := cache.GetUserAdmin(c, chatID, m.SenderID(), false); adminErr == nil {
 				tracks := getProfileTracks(c, m.SenderID())
 				if len(tracks) > 0 && !cache.ChatCache.IsActive(chatID) {
-					updater, sendErr := m.ReplyText(c, "🔍 Loading profile songs...", nil)
+					updater, sendErr := m.ReplyText(c, "🔍 "+utils.SC("Loading profile songs..."), nil)
 					if sendErr != nil {
 						return sendErr
 					}
@@ -142,11 +142,21 @@ func handlePlay(c *td.Client, m *td.Message, isVideo bool, force bool) error {
 				}
 			}
 		}
-		_, _ = m.ReplyText(c, "<b>Usage:</b>\n/play [song or URL]\n\n<b>Supported Platforms:</b>\n- YouTube\n- Spotify\n- JioSaavn\n- Apple Music", &td.SendMessageOpts{ReplyMarkup: utils.SupportKeyboard(), ParseMode: "HTML"})
+		_, _ = m.ReplyText(c,
+			"╭─────────────────────────╮\n"+
+				"│ 🎧 <b>"+utils.SC("How To Play Music")+"</b>\n"+
+				"╰─────────────────────────╯\n\n"+
+				"<blockquote>◈ <b>"+utils.SC("Usage")+":</b> <code>/play [song or URL]</code>\n\n"+
+				"◈ <b>"+utils.SC("Supported Platforms")+":</b>\n"+
+				"  • "+utils.SC("YouTube")+" • "+utils.SC("Spotify")+"\n"+
+				"  • "+utils.SC("JioSaavn")+" • "+utils.SC("Apple Music")+"\n"+
+				"  • "+utils.SC("SoundCloud")+" • "+utils.SC("Deezer")+"</blockquote>",
+			&td.SendMessageOpts{ReplyMarkup: utils.SupportKeyboard(), ParseMode: "HTML"},
+		)
 		return td.EndGroups
 	}
 
-	updater, err := m.ReplyText(c, "🔍 Searching and downloading...", nil)
+	updater, err := m.ReplyText(c, "🔍 "+utils.SC("Searching & fetching track..."), nil)
 	if err != nil {
 		c.Logger.Warn("failed to send message", "error", err)
 		return td.EndGroups
@@ -334,7 +344,7 @@ func handleMultipleTracks(c *td.Client, m *td.Message, updater *td.Message, trac
 		return err
 	}
 
-	queueHeader := "<u><b>Added to Queue:</b></u>\n<blockquote expandable>\n"
+	queueHeader := "╭─────────────────────────╮\n│ 📋 <b>" + utils.SC("Added To Queue") + "</b>\n╰─────────────────────────╯\n<blockquote expandable>\n"
 	var tracksToAdd []*utils.PlayerCache
 	var skippedTracks []string
 
@@ -392,21 +402,21 @@ func handleMultipleTracks(c *td.Client, m *td.Message, updater *td.Message, trac
 	for i, track := range tracksToAdd {
 		currentQLen := startLen + i + 1
 		escTrackName := html.EscapeString(track.Name)
-		fmt.Fprintf(&sb, "<b>%d.</b> %s\n└ Duration: %s\n",
-			currentQLen, escTrackName, utils.SecToMin(track.Duration))
+		fmt.Fprintf(&sb, "<b>%d.</b> %s\n└ %s: <code>%s</code>\n",
+			currentQLen, escTrackName, utils.SC("Duration"), utils.SecToMin(track.Duration))
 		totalDuration += track.Duration
 	}
 
 	sb.WriteString("</blockquote>")
 	escRequester := html.EscapeString(firstName(c, m))
 	queueSummary := fmt.Sprintf(
-		"\n<b>Queue Total:</b> %d\n<b>Duration:</b> %s min\n<b>Requested by:</b> %s",
-		qLenAfter, utils.SecToMin(totalDuration), escRequester,
+		"\n◈ <b>%s:</b> <code>%d</code>\n◈ <b>%s:</b> <code>%s</code>\n◈ <b>%s:</b> %s",
+		utils.SC("Queue Total"), qLenAfter, utils.SC("Duration"), utils.SecToMin(totalDuration), utils.SC("Requested by"), escRequester,
 	)
 
 	sb.WriteString(queueSummary)
 	if len(skippedTracks) > 0 {
-		fmt.Fprintf(&sb, "\n\n<b>Skipped %d tracks</b> (exceeded duration limit).", len(skippedTracks))
+		fmt.Fprintf(&sb, "\n\n⚠️ <b>%s %d %s</b> (%s).", utils.SC("Skipped"), len(skippedTracks), utils.SC("tracks"), utils.SC("exceeded duration limit"))
 	}
 
 	fullMessage := sb.String()
@@ -442,15 +452,27 @@ func enqueueTrack(c *td.Client, updater *td.Message, chatId int64, saveCache *ut
 		escName := html.EscapeString(saveCache.Name)
 		escUser := html.EscapeString(saveCache.User)
 		queueInfo := fmt.Sprintf(
-			"<u><b>Added to queue: %d</b></u>\n\n<b>Title:</b> <a href='%s'>%s</a>\n\n<b>Duration:</b> %s min\n<b>Requested by:</b> %s",
-			qLen, escURL, escName, utils.SecToMin(saveCache.Duration), escUser,
+			"╭─────────────────────────╮\n"+
+				"│ 📋 <b>%s #%d</b>\n"+
+				"╰─────────────────────────╯\n\n"+
+				"<blockquote>🎶 <b>%s:</b> <a href='%s'>%s</a>\n"+
+				"◈ <b>%s:</b> <code>%s</code>\n"+
+				"◈ <b>%s:</b> %s\n"+
+				"◈ <b>%s:</b> %s</blockquote>",
+			utils.SC("Added To Queue"), qLen,
+			utils.SC("Title"), escURL, escName,
+			utils.SC("Duration"), utils.SecToMin(saveCache.Duration),
+			utils.SC("Source"), utils.PlatformLabel(saveCache.Platform),
+			utils.SC("Requested by"), escUser,
 		)
 
-		_, err := messaging.FinishProgress(c, updater, queueInfo, &td.EditMessageTextOpts{
+		opts := &td.EditMessageTextOpts{
 			ReplyMarkup:           utils.QueueMarkup(saveCache.TrackID),
 			ParseMode:             "HTML",
 			DisableWebPagePreview: true,
-		}, saveCache.Silent)
+		}
+		utils.ApplyPlayerPreview(opts, saveCache)
+		_, err := messaging.FinishProgress(c, updater, queueInfo, opts, saveCache.Silent)
 		return true, err
 	}
 
@@ -458,20 +480,29 @@ func enqueueTrack(c *td.Client, updater *td.Message, chatId int64, saveCache *ut
 }
 
 func sendStartedStreaming(c *td.Client, updater *td.Message, saveCache *utils.PlayerCache) error {
-	escURL := html.EscapeString(saveCache.URL)
-	escName := html.EscapeString(saveCache.Name)
-	escUser := html.EscapeString(saveCache.User)
+	state := utils.PlayerCardState{
+		Elapsed:   0,
+		Status:    "playing",
+		Muted:     false,
+		LoopCount: cache.ChatCache.GetLoopCount(updater.ChatId),
+		Autoplay:  cache.ChatCache.GetAutoplay(updater.ChatId),
+		QueueLen:  cache.ChatCache.GetQueueLength(updater.ChatId),
+	}
+	nowPlaying := utils.NowPlayingTextWithState(saveCache, state)
 
-	nowPlaying := fmt.Sprintf(
-		"<u><b>| Started streaming</b></u>\n\n<b>Title:</b> <a href='%s'>%s</a>\n\n<b>Duration:</b> %s min\n<b>Requested by:</b> %s",
-		escURL, escName, utils.SecToMin(saveCache.Duration), escUser,
-	)
-
-	_, err := messaging.FinishProgress(c, updater, nowPlaying, &td.EditMessageTextOpts{
+	opts := &td.EditMessageTextOpts{
 		ParseMode:             "HTML",
-		ReplyMarkup:           utils.ControlButtons("play"),
+		ReplyMarkup:           utils.ControlButtonsWithState("play", saveCache, state),
 		DisableWebPagePreview: true,
-	}, saveCache.Silent)
+	}
+	utils.ApplyPlayerPreview(opts, saveCache)
+
+	msg, err := messaging.FinishProgress(c, updater, nowPlaying, opts, saveCache.Silent)
+
+	if err == nil && msg != nil && msg.Id != 0 {
+		cache.PlayerMessages.SetMuted(updater.ChatId, false)
+		cache.PlayerMessages.Set(updater.ChatId, msg.Id, "playing")
+	}
 
 	return err
 }

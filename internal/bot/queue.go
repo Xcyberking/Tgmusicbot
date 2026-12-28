@@ -14,6 +14,7 @@ import (
 	"ashokshau/tgmusic/internal/messaging"
 	"ashokshau/tgmusic/internal/utils"
 	"fmt"
+	"html"
 	"math"
 	"strconv"
 	"strings"
@@ -30,83 +31,75 @@ func queueHandler(c *td.Client, m *td.Message) error {
 
 	chat, err := c.GetChat(chatID)
 	if err != nil {
-		_, _ = m.ReplyText(c, "Error fetching chat information.", nil)
+		_, _ = m.ReplyText(c, "⚠️ "+utils.SC("Error fetching chat information."), nil)
 		return nil
 	}
 
 	queue := cache.ChatCache.GetQueue(chatID)
 	if len(queue) == 0 {
-		_, _ = m.ReplyText(c, "The queue is empty.", nil)
+		_, _ = m.ReplyText(c, "📋 "+utils.SC("The queue is empty."), nil)
 		return nil
 	}
 
 	if !cache.ChatCache.IsActive(chatID) {
-		_, _ = m.ReplyText(c, "The bot is not streaming in the video chat.", nil)
+		_, _ = m.ReplyText(c, "💤 "+utils.SC("The bot is not streaming in the video chat."), nil)
 		return nil
 	}
 
 	current := queue[0]
 	playedTime, _ := calls.Calls.PlayedTime(chatID)
+	progress := "0:00"
+	if playedTime > 0 && playedTime < math.MaxInt {
+		progress = utils.SecToMin(int32(playedTime))
+	}
 
 	var b strings.Builder
-	b.WriteString(fmt.Sprintf("<b>Queue for %s</b>\n\n", chat.Title))
+	b.WriteString(fmt.Sprintf("╭─────────────────────────╮\n│ 📋 <b>%s</b>\n╰─────────────────────────╯\n", utils.SC("Queue List")))
+	b.WriteString(fmt.Sprintf("<i>%s</i>\n\n", html.EscapeString(chat.Title)))
 
-	b.WriteString("<b>Now Playing:</b>\n")
-	b.WriteString(fmt.Sprintf("• <b>Title:</b> <code>%s</code>\n", truncate(current.Name, 45)))
-	b.WriteString(fmt.Sprintf("• <b>By:</b> %s\n", current.User))
-	b.WriteString(fmt.Sprintf("• <b>Duration:</b> %s min\n", utils.SecToMin(current.Duration)))
-	b.WriteString("• <b>Loop:</b> ")
+	b.WriteString("<blockquote>🎧 <b>" + utils.SC("Now Playing") + ":</b>\n")
+	b.WriteString(fmt.Sprintf("◈ <b>%s:</b> <code>%s</code>\n", utils.SC("Title"), html.EscapeString(utils.TruncateRunes(current.Name, 45))))
+	b.WriteString(fmt.Sprintf("◈ <b>%s:</b> %s\n", utils.SC("By"), html.EscapeString(current.User)))
+	b.WriteString(fmt.Sprintf("◈ <b>%s:</b> <code>%s / %s</code>\n", utils.SC("Progress"), progress, utils.SecToMin(current.Duration)))
+	loopState := utils.SC("OFF")
 	if current.Loop > 0 {
-		b.WriteString("On\n")
-	} else {
-		b.WriteString("Off\n")
+		loopState = fmt.Sprintf("%dx %s", current.Loop, utils.SC("ON"))
 	}
-	b.WriteString("• <b>Progress:</b> ")
-	if playedTime > 0 && playedTime < math.MaxInt {
-		b.WriteString(utils.SecToMin(int32(playedTime)))
-	} else {
-		b.WriteString("0:00")
-	}
-	b.WriteString(" min\n")
+	b.WriteString(fmt.Sprintf("◈ <b>%s:</b> %s</blockquote>\n", utils.SC("Loop"), loopState))
 
 	if len(queue) > 1 {
-		b.WriteString(fmt.Sprintf("\n<b>Next Up (%d):</b>\n", len(queue)-1))
+		b.WriteString(fmt.Sprintf("\n🎶 <b>%s (%d):</b>\n<blockquote expandable>", utils.SC("Up Next"), len(queue)-1))
 
 		for i, song := range queue[1:] {
 			if i >= 14 {
 				break
 			}
+			b.WriteString("<b>")
 			b.WriteString(strconv.Itoa(i + 1))
-			b.WriteString(". <code>")
-			b.WriteString(truncate(song.Name, 45))
-			b.WriteString("</code> | ")
+			b.WriteString(".</b> <code>")
+			b.WriteString(html.EscapeString(utils.TruncateRunes(song.Name, 42)))
+			b.WriteString("</code> • <code>")
 			b.WriteString(utils.SecToMin(song.Duration))
-			b.WriteString(" min\n")
+			b.WriteString("</code>\n")
 		}
 
 		if len(queue) > 15 {
-			b.WriteString(fmt.Sprintf("...and %d more tracks\n", len(queue)-15))
+			b.WriteString(fmt.Sprintf("… +%d %s\n", len(queue)-15, utils.SC("more tracks")))
 		}
+		b.WriteString("</blockquote>\n")
 	}
 
-	b.WriteString(fmt.Sprintf("\n<b>Total:</b> %d tracks", len(queue)))
+	b.WriteString(fmt.Sprintf("\n◈ <b>%s:</b> <code>%d</code> %s", utils.SC("Total"), len(queue), utils.SC("tracks")))
 
 	text := b.String()
 	if len(text) > 4096 {
-		var sb strings.Builder
-		progress := "0:00"
-		if playedTime > 0 && playedTime < math.MaxInt {
-			progress = utils.SecToMin(int32(int(playedTime)))
-		}
-		sb.WriteString(fmt.Sprintf(
-			"<b>Queue for %s</b>\n\n<b>Now Playing:</b>\n• <code>%s</code>\n• %s/%s min\n\n<b>Total:</b> %d tracks",
-			chat.Title,
-			truncate(current.Name, 45),
-			progress,
-			utils.SecToMin(current.Duration),
-			len(queue),
-		))
-		text = sb.String()
+		text = fmt.Sprintf(
+			"<b>%s — %s</b>\n\n<blockquote><b>%s:</b> <code>%s</code>\n<b>%s:</b> <code>%s / %s</code>\n<b>%s:</b> <code>%d</code></blockquote>",
+			utils.SC("Queue"), html.EscapeString(chat.Title),
+			utils.SC("Now Playing"), html.EscapeString(utils.TruncateRunes(current.Name, 45)),
+			utils.SC("Progress"), progress, utils.SecToMin(current.Duration),
+			utils.SC("Total"), len(queue),
+		)
 	}
 
 	_, err = messaging.Reply(c, m, text, replyOpts)

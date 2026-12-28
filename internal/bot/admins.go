@@ -11,6 +11,7 @@ package bot
 import (
 	"ashokshau/tgmusic/internal/cache"
 	"ashokshau/tgmusic/internal/calls"
+	"ashokshau/tgmusic/internal/config"
 	"ashokshau/tgmusic/internal/utils"
 	"fmt"
 	"html"
@@ -120,46 +121,29 @@ func joinHandler(c *gotdbot.Client, m *gotdbot.Message) error {
 }
 
 func privacyHandler(c *gotdbot.Client, m *gotdbot.Message) error {
-	botName := c.Me().FirstName
+	botName := utils.SC(c.Me().FirstName)
+	contactLine := utils.SC("Contact the bot owner for privacy questions.")
+	if config.SupportGroup != "" {
+		contactLine = fmt.Sprintf("%s <a href=\"%s\">%s</a>.", utils.SC("Contact our"), html.EscapeString(config.SupportGroup), utils.SC("Support Group"))
+	}
 
 	text := fmt.Sprintf(
-		`<b>Privacy Policy for %s</b>
-
-<b>1. Data Storage:</b>
-We do not store personal data on your device or track your browsing activity.
-
-<b>2. Collection:</b>
-We only collect your Telegram <b>User ID</b> and <b>Chat ID</b> when required to provide bot functionality. We do not intentionally store names, phone numbers, or locations.
-
-<b>3. Usage:</b>
-Collected data is used strictly for bot functionality and is not used for marketing or commercial purposes.
-
-<b>4. Sharing:</b>
-We do not sell, trade, or share collected data with third parties.
-
-<b>5. Security:</b>
-We use reasonable security measures to protect stored data. However, no online service can guarantee 100%% security.
-
-<b>6. Cookies:</b>
-%s does not use cookies or web tracking technologies.
-
-<b>7. Third Parties:</b>
-We do not integrate with third-party data collectors, other than Telegram itself and services required for the bot to function.
-
-<b>8. Your Rights:</b>
-You can request deletion of your stored data or block the bot to stop further interaction.
-
-<b>9. Updates:</b>
-Changes to this privacy policy will be announced through the bot.
-
-<b>10. Contact:</b>
-Questions? Contact our <a href="https://t.me/GuardxSupport">Support Group</a>.
-
-──────────────────
-<b>Note:</b> This policy is intended to provide a safe and respectful experience with %s.`,
-		botName,
-		botName,
-		botName,
+		"╭─────────────────────────╮\n"+
+			"│ 🔒 <b>%s — %s</b>\n"+
+			"╰─────────────────────────╯\n\n"+
+			"<blockquote><b>1. %s</b>\n%s\n\n"+
+			"<b>2. %s</b>\n%s\n\n"+
+			"<b>3. %s</b>\n%s\n\n"+
+			"<b>4. %s</b>\n%s\n\n"+
+			"<b>5. %s</b>\n%s</blockquote>\n\n"+
+			"<i>⚡ %s</i>",
+		utils.SC("Privacy Policy"), botName,
+		utils.SC("Data Storage"), utils.SC("We only store Telegram User ID & Chat ID needed for bot features."),
+		utils.SC("Usage"), utils.SC("Used strictly for music playback, playlists & settings — never for ads."),
+		utils.SC("Sharing"), utils.SC("We never sell, trade, or share your data with third parties."),
+		utils.SC("Your Control"), utils.SC("You can block the bot or ask the owner to remove your stored data."),
+		utils.SC("Contact"), contactLine,
+		utils.SC("CyberMusic • Safe & Transparent"),
 	)
 
 	_, err := m.ReplyText(c, text, &gotdbot.SendMessageOpts{

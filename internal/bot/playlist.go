@@ -11,6 +11,7 @@ package bot
 import (
 	"ashokshau/tgmusic/internal/db"
 	"ashokshau/tgmusic/internal/downloader"
+	"ashokshau/tgmusic/internal/utils"
 	"fmt"
 	"html"
 	"strconv"
@@ -54,9 +55,10 @@ func createPlaylistHandler(c *td.Client, m *td.Message) error {
 	_, err = m.ReplyText(
 		c,
 		fmt.Sprintf(
-			"Playlist <b>%s</b> has been created successfully.\nID: <code>%s</code>",
-			args,
-			playlistID,
+			"📃 <b>%s</b>\n\n<blockquote>◈ <b>%s:</b> %s\n◈ <b>%s:</b> <code>%s</code></blockquote>",
+			utils.SC("Playlist Created"),
+			utils.SC("Name"), html.EscapeString(args),
+			utils.SC("ID"), html.EscapeString(playlistID),
 		),
 		replyOpts,
 	)
@@ -110,7 +112,7 @@ func deletePlaylistHandler(c *td.Client, m *td.Message) error {
 
 	_, err = m.ReplyText(
 		c,
-		fmt.Sprintf("Playlist <b>%s</b> has been deleted successfully.", playlist.Name),
+		fmt.Sprintf("🗑 <b>%s:</b> <b>%s</b>", utils.SC("Playlist Deleted"), html.EscapeString(playlist.Name)),
 		&td.SendMessageOpts{ParseMode: "HTML"},
 	)
 
@@ -203,9 +205,10 @@ func addToPlaylistHandler(c *td.Client, m *td.Message) error {
 	_, err = m.ReplyText(
 		c,
 		fmt.Sprintf(
-			"Track <b>%s</b> has been added to playlist <b>%s</b>.",
-			song.Name,
-			playlist.Name,
+			"💾 <b>%s</b>\n\n<blockquote>◈ <b>%s:</b> %s\n◈ <b>%s:</b> %s</blockquote>",
+			utils.SC("Track Added To Playlist"),
+			utils.SC("Track"), html.EscapeString(song.Name),
+			utils.SC("Playlist"), html.EscapeString(playlist.Name),
 		),
 		replyOpts,
 	)
@@ -378,7 +381,7 @@ func myPlaylistsHandler(c *td.Client, m *td.Message) error {
 
 	_, err = m.ReplyText(
 		c,
-		fmt.Sprintf("<b>My Playlists</b>\n\n%s", strings.Join(playlistInfo, "\n")),
+		fmt.Sprintf("📃 <b>%s</b>\n\n<blockquote>%s</blockquote>", utils.SC("My Playlists"), strings.Join(playlistInfo, "\n")),
 		&td.SendMessageOpts{ParseMode: "HTML"},
 	)
 

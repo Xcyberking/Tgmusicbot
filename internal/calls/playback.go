@@ -245,12 +245,12 @@ func (c *TelegramCalls) PlayNext(bot *td.Client, chatID int64, quiet ...bool) er
 
 func (c *TelegramCalls) handleNoSong(bot *td.Client, chatID int64, quiet ...bool) error {
 	_ = c.Stop(chatID, false)
-	_, _ = messaging.Send(bot, chatID, "🎵 Queue finished. Add more songs with /play.", nil, len(quiet) > 0 && quiet[0])
+	_, _ = messaging.Send(bot, chatID, "🎵 <b>"+utils.SC("Queue finished.")+"</b> "+utils.SC("Add more tracks with /play."), &td.SendMessageOpts{ParseMode: "HTML"}, len(quiet) > 0 && quiet[0])
 	return nil
 }
 
 func (c *TelegramCalls) playTrack(bot *td.Client, chatID int64, song *utils.PlayerCache, quiet ...bool) error {
-	reply, err := bot.SendMessage(chatID, fmt.Sprintf("Downloading %s...", song.Name), nil)
+	reply, err := bot.SendMessage(chatID, fmt.Sprintf("⚡ %s <i>%s</i>...", utils.SC("Preparing"), html.EscapeString(utils.TruncateRunes(song.Name, 45))), &td.SendMessageOpts{ParseMode: "HTML"})
 	if err != nil {
 		slog.Info("[playTrack] Failed to send message", "error", err)
 		return err
@@ -274,23 +274,33 @@ func (c *TelegramCalls) PlayTrackWithMessage(bot *td.Client, reply *td.Message, 
 		song.Duration = utils.GetMediaDuration(song.FilePath)
 	}
 
-	text := fmt.Sprintf(
-		"<u><b>| Started streaming</b></u>\n\n<b>Title:</b> <a href='%s'>%s</a>\n\n<b>Duration:</b> %s min\n<b>Requested by:</b> %s",
-		html.EscapeString(song.URL),
-		html.EscapeString(song.Name),
-		utils.SecToMin(song.Duration),
-		html.EscapeString(song.User),
-	)
+	state := utils.PlayerCardState{
+		Elapsed:   0,
+		Status:    "playing",
+		Muted:     false,
+		LoopCount: cache.ChatCache.GetLoopCount(chatID),
+		Autoplay:  cache.ChatCache.GetAutoplay(chatID),
+		QueueLen:  cache.ChatCache.GetQueueLength(chatID),
+	}
+	text := utils.NowPlayingTextWithState(song, state)
 
-	_, err := messaging.FinishProgress(bot, reply, text, &td.EditMessageTextOpts{
-		ReplyMarkup:           utils.ControlButtons("play"),
+	opts := &td.EditMessageTextOpts{
+		ReplyMarkup:           utils.ControlButtonsWithState("play", song, state),
 		ParseMode:             "HTML",
 		DisableWebPagePreview: true,
-	}, song.Silent || (len(quiet) > 0 && quiet[0]))
+	}
+	utils.ApplyPlayerPreview(opts, song)
+
+	msg, err := messaging.FinishProgress(bot, reply, text, opts, song.Silent || (len(quiet) > 0 && quiet[0]))
 
 	if err != nil {
 		slog.Info("[playTrack] Failed to edit message", "error", err)
 		return nil
+	}
+
+	if msg != nil && msg.Id != 0 {
+		cache.PlayerMessages.SetMuted(chatID, false)
+		cache.PlayerMessages.Set(chatID, msg.Id, "playing")
 	}
 
 	return nil

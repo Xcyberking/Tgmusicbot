@@ -60,12 +60,15 @@ var (
 	SongDurationLimit = getEnvInt32("SONG_DURATION_LIMIT", defaultSongDuration)
 	DownloadsDir      = getEnv("DOWNLOADS_DIR", defaultDownloadsDir)
 
-	SupportGroup   = getEnv("SUPPORT_GROUP", defaultSupportGroup)
-	SupportChannel = getEnv("SUPPORT_CHANNEL", defaultSupportChannel)
-	StartImg       = getEnv("START_IMG", defaultStartImage)
+	SupportGroup     = getEnv("SUPPORT_GROUP", defaultSupportGroup)
+	SupportChannel   = getEnv("SUPPORT_CHANNEL", defaultSupportChannel)
+	ForceJoinChannel = strings.TrimSpace(getEnv("FORCE_JOIN_CHANNEL", ""))
+	ForceJoinLink    = strings.TrimSpace(getEnv("FORCE_JOIN_LINK", ""))
+	StartImg         = getEnv("START_IMG", defaultStartImage)
 
-	AutoLeave           = getEnvBool("AUTO_LEAVE", defaultAutoLeave)
-	EnableVideoPlayback = getEnvBool("ENABLE_VPLAY", defaultVideoPlayback)
+	AutoLeave              = getEnvBool("AUTO_LEAVE", defaultAutoLeave)
+	EnableVideoPlayback    = getEnvBool("ENABLE_VPLAY", defaultVideoPlayback)
+	EnableVideoPlaybackEnv = os.Getenv("ENABLE_VPLAY")
 
 	DEVS        []int64
 	CookiesPath []string

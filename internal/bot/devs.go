@@ -23,11 +23,11 @@ import (
 
 func adminPanelHandler(c *td.Client, m *td.Message) error {
 	if !m.IsPrivate() {
-		_, _ = m.ReplyText(c, "Open the bot in private chat and send /panel.", nil)
+		_, _ = m.ReplyText(c, "🔒 "+utils.SC("Open the bot in private chat and send /panel."), nil)
 		return td.EndGroups
 	}
 	if !isBotOwner(m.SenderID()) {
-		_, _ = m.ReplyText(c, "⛔ This admin panel is only available to the configured bot owner (OWNER_ID).", nil)
+		_, _ = m.ReplyText(c, "⛔ "+utils.SC("This panel is only available to the bot owner (OWNER_ID)."), nil)
 		return nil
 	}
 	return sendAdminPanel(c, m)
@@ -67,10 +67,14 @@ func activeVcHandler(c *td.Client, m *td.Message) error {
 				trackName := html.EscapeString(currentSong.Name)
 				trackURL := html.EscapeString(currentSong.URL)
 				if trackURL == "" {
-					trackURL = "https://t.me/FallenProjects"
+					trackURL = html.EscapeString(config.SupportChannel)
 				}
 				durStr := utils.SecToMin(currentSong.Duration)
-				trackLink = fmt.Sprintf("<a href='%s'>%s</a> (%s)", trackURL, trackName, durStr)
+				if trackURL != "" {
+					trackLink = fmt.Sprintf("<a href='%s'>%s</a> (%s)", trackURL, trackName, durStr)
+				} else {
+					trackLink = fmt.Sprintf("%s (%s)", trackName, durStr)
+				}
 			} else {
 				trackLink = "<i>🔇 No song playing.</i>"
 			}

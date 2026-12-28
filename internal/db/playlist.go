@@ -10,12 +10,8 @@ package db
 
 import (
 	"ashokshau/tgmusic/internal/utils"
-	"context"
 	"crypto/rand"
 	"fmt"
-
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 // Song represents a single song in a playlist.
@@ -29,10 +25,10 @@ type Song struct {
 
 // Playlist represents a user's playlist.
 type Playlist struct {
-	ID     string `bson:"_id"`
-	Name   string `bson:"name"`
-	UserID int64  `bson:"user_id"`
-	Songs  []Song `bson:"songs"`
+	ID     string `bson:"_id" json:"_id"`
+	Name   string `bson:"name" json:"name"`
+	UserID int64  `bson:"user_id" json:"user_id"`
+	Songs  []Song `bson:"songs" json:"songs"`
 }
 
 // generateUniquePlaylistID generates a unique ID for a playlist.
@@ -44,9 +40,6 @@ func generateUniquePlaylistID() string {
 
 // CreatePlaylist creates a new playlist for a user.
 func (db *Database) CreatePlaylist(name string, userID int64) (string, error) {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
 	id := generateUniquePlaylistID()
 	playlist := Playlist{
 		ID:     id,
@@ -54,8 +47,14 @@ func (db *Database) CreatePlaylist(name string, userID int64) (string, error) {
 		UserID: userID,
 		Songs:  []Song{},
 	}
-	_, err := db.playlistDB.InsertOne(ctx, playlist)
-	if err != nil {
+
+	doc := map[string]any{
+		"_id":     playlist.ID,
+		"name":    playlist.Name,
+		"user_id": playlist.UserID,
+		"songs":   []any{},
+	}
+	if err := db.saveDoc(collPlaylists, id, doc); err != nil {
 		return "", err
 	}
 	return id, nil
@@ -63,12 +62,16 @@ func (db *Database) CreatePlaylist(name string, userID int64) (string, error) {
 
 // GetPlaylist retrieves a playlist by its ID.
 func (db *Database) GetPlaylist(id string) (*Playlist, error) {
-	ctx, cancel := db.ctx()
-	defer cancel()
+	doc, err := db.loadDoc(collPlaylists, id)
+	if err != nil {
+		return nil, err
+	}
+	if doc == nil {
+		return nil, fmt.Errorf("playlist %s not found", id)
+	}
 
 	var playlist Playlist
-	err := db.playlistDB.FindOne(ctx, bson.M{"_id": id}).Decode(&playlist)
-	if err != nil {
+	if err = decodeDoc(doc, &playlist); err != nil {
 		return nil, err
 	}
 	return &playlist, nil
@@ -76,23 +79,22 @@ func (db *Database) GetPlaylist(id string) (*Playlist, error) {
 
 // DeletePlaylist deletes a playlist by its ID.
 func (db *Database) DeletePlaylist(id string, userID int64) error {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	_, err := db.playlistDB.DeleteOne(ctx, bson.M{"_id": id, "user_id": userID})
+	doc, err := db.loadDoc(collPlaylists, id)
+	if err != nil {
+		return err
+	}
+	if doc == nil || toInt64(doc["user_id"]) != userID {
+		return fmt.Errorf("playlist %s not found", id)
+	}
+	_, err = db.deleteDoc(collPlaylists, id)
 	return err
 }
 
 func (db *Database) songExists(id string, trackID string) bool {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	var playlist Playlist
-	err := db.playlistDB.FindOne(ctx, bson.M{"_id": id}).Decode(&playlist)
+	playlist, err := db.GetPlaylist(id)
 	if err != nil {
 		return false
 	}
-
 	for _, song := range playlist.Songs {
 		if song.TrackID == trackID {
 			return true
@@ -107,15 +109,24 @@ func (db *Database) AddSongToPlaylist(id string, song Song) error {
 		return nil
 	}
 
-	ctx, cancel := db.ctx()
-	defer cancel()
+	db.mu.Lock()
+	defer db.mu.Unlock()
 
-	_, err := db.playlistDB.UpdateOne(
-		ctx,
-		bson.M{"_id": id},
-		bson.M{"$push": bson.M{"songs": song}},
-	)
-	return err
+	doc, err := db.loadDoc(collPlaylists, id)
+	if err != nil {
+		return err
+	}
+	if doc == nil {
+		return fmt.Errorf("playlist %s not found", id)
+	}
+	doc["songs"] = append(toSlice(doc["songs"]), map[string]any{
+		"url":      song.URL,
+		"name":     song.Name,
+		"track_id": song.TrackID,
+		"duration": song.Duration,
+		"platform": song.Platform,
+	})
+	return db.saveDoc(collPlaylists, id, doc)
 }
 
 // RemoveSongFromPlaylist removes a song from a playlist by its track ID.
@@ -124,39 +135,23 @@ func (db *Database) RemoveSongFromPlaylist(id string, trackID string) error {
 		return fmt.Errorf("track with ID %s not found in playlist", trackID)
 	}
 
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	_, err := db.playlistDB.UpdateOne(
-		ctx,
-		bson.M{"_id": id},
-		bson.M{"$pull": bson.M{"songs": bson.M{"track_id": trackID}}},
-	)
-
-	if err != nil {
+	if err := db.pullObjectField(collPlaylists, id, "songs", "track_id", trackID); err != nil {
 		return fmt.Errorf("error removing song: %w", err)
 	}
-
 	return nil
 }
 
 // GetUserPlaylists retrieves all playlists for a user.
 func (db *Database) GetUserPlaylists(userID int64) ([]Playlist, error) {
-	ctx, cancel := db.ctx()
-	defer cancel()
-
-	var playlists []Playlist
-	cursor, err := db.playlistDB.Find(ctx, bson.M{"user_id": userID})
+	docs, err := db.listDocsWith(collPlaylists, "user_id", userID)
 	if err != nil {
 		return nil, err
 	}
-	defer func(cursor *mongo.Cursor, ctx context.Context) {
-		_ = cursor.Close(ctx)
-	}(cursor, ctx)
 
-	for cursor.Next(ctx) {
+	playlists := make([]Playlist, 0, len(docs))
+	for _, doc := range docs {
 		var playlist Playlist
-		if err := cursor.Decode(&playlist); err != nil {
+		if err = decodeDoc(doc, &playlist); err != nil {
 			return nil, err
 		}
 		playlists = append(playlists, playlist)

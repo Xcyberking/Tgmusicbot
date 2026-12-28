@@ -52,6 +52,8 @@ func LoadModules(c *gotdbot.Client, cancelCleanup func(int64)) {
 	c.OnCommand("chats", chatsHandler)
 	c.OnCommand("setgroup", setGroupHandler)
 	c.OnCommand("setchannel", setChannelHandler)
+	c.OnCommand("forcejoin", forceJoinCmdHandler)
+	c.OnCommand("fjoin", forceJoinCmdHandler)
 	c.OnCommand("autoplay", autoplayHandler)
 	register("loop", loopHandler)
 	register("pause", pauseHandler)
@@ -99,10 +101,13 @@ func LoadModules(c *gotdbot.Client, cancelCleanup func(int64)) {
 	}, callbackquery.Prefix("settings_"))
 	c.OnUpdateNewCallbackQuery(autoplayCallbackHandler, callbackquery.Equal("autoplay_toggle"))
 	c.OnUpdateNewCallbackQuery(adminPanelCallbackHandler, callbackquery.Prefix("adminpanel_"))
+	c.OnUpdateNewCallbackQuery(forceJoinCallbackHandler, callbackquery.Prefix("fj_"))
 
 	c.OnUpdateChatMember(handleParticipant, nil)
 	c.OnUpdateNewChat(handleNewChat, nil)
 	c.OnUpdateNewMessage(handleVoiceChatMessage, nil)
+
+	startPlayerMessageUpdater(c)
 
 	c.Logger.Debug("Handlers loaded successfully")
 }

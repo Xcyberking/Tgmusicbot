@@ -13,6 +13,7 @@ import (
 	"ashokshau/tgmusic/internal/calls"
 	"ashokshau/tgmusic/internal/config"
 	"ashokshau/tgmusic/internal/db"
+	"ashokshau/tgmusic/internal/utils"
 	"errors"
 	"fmt"
 	"html"
@@ -56,14 +57,14 @@ func panelKeyboard(rows ...btnRow) *td.ReplyMarkupInlineKeyboard {
 }
 
 func backRow() btnRow {
-	return btnRow{panelBtn("⬅️ Back", "adminpanel_main", td.ButtonStyleDefault{})}
+	return btnRow{panelBtn("⬅ "+utils.SC("Back"), "adminpanel_main", td.ButtonStyleDefault{})}
 }
 
 func panelState(on bool) string {
 	if on {
-		return "ON ✅"
+		return utils.SC("ON") + " ✅"
 	}
-	return "OFF ❌"
+	return utils.SC("OFF") + " ❌"
 }
 
 func toggleStyle(on bool) td.ButtonStyle {
@@ -99,34 +100,39 @@ func takePending(userID int64) string {
 // ---------------------------------------------------------------------------
 
 func panelText(c *td.Client) string {
-	return "<b>👑 " + html.EscapeString(c.Me().FirstName) + " — Owner Panel</b>\n\n" +
-		"Control everything with the buttons below.\n\n" +
-		"<b>👥 Support group:</b> " + linkOrNotSet(config.SupportGroup) + "\n" +
-		"<b>📢 Updates channel:</b> " + linkOrNotSet(config.SupportChannel) + "\n" +
-		"<b>🎥 Video playback:</b> " + panelState(config.EnableVideoPlayback) + "\n" +
-		"<b>⏱ Uptime:</b> <code>" + getFormattedDuration(time.Since(startTime)) + "</code>"
+	fjState := panelState(forceJoinChatID() != 0)
+	return "╭─────────────────────────╮\n" +
+		"│ 👑 <b>" + utils.SC(c.Me().FirstName+" — Owner Panel") + "</b>\n" +
+		"╰─────────────────────────╯\n\n" +
+		"<blockquote>" + utils.SC("Control every bot setting, chats, links & force-join from below.") + "\n\n" +
+		"◈ <b>" + utils.SC("Support Group") + ":</b> " + linkOrNotSet(config.SupportGroup) + "\n" +
+		"◈ <b>" + utils.SC("Updates Channel") + ":</b> " + linkOrNotSet(config.SupportChannel) + "\n" +
+		"◈ <b>" + utils.SC("Force Join") + ":</b> " + fjState + "\n" +
+		"◈ <b>" + utils.SC("Video Playback") + ":</b> " + panelState(config.EnableVideoPlayback) + "\n" +
+		"◈ <b>" + utils.SC("Uptime") + ":</b> <code>" + getFormattedDuration(time.Since(startTime)) + "</code></blockquote>"
 }
 
 func panelMarkup() *td.ReplyMarkupInlineKeyboard {
 	return panelKeyboard(
 		btnRow{
-			panelBtn("📋 Chats", "adminpanel_chats_0", td.ButtonStylePrimary{}),
-			panelBtn("📊 Stats", "adminpanel_stats", td.ButtonStylePrimary{}),
+			panelBtn("📋 "+utils.SC("Chats"), "adminpanel_chats_0", td.ButtonStylePrimary{}),
+			panelBtn("📊 "+utils.SC("Stats"), "adminpanel_stats", td.ButtonStylePrimary{}),
 		},
 		btnRow{
-			panelBtn("🎧 Active VCs", "adminpanel_vcs", td.ButtonStyleSuccess{}),
-			panelBtn("🔗 Links", "adminpanel_links", td.ButtonStyleSuccess{}),
+			panelBtn("🎧 "+utils.SC("Active VCs"), "adminpanel_vcs", td.ButtonStyleSuccess{}),
+			panelBtn("🔗 "+utils.SC("Links"), "adminpanel_links", td.ButtonStyleSuccess{}),
 		},
 		btnRow{
-			panelBtn("📣 Broadcast", "adminpanel_broadcast", td.ButtonStyleDefault{}),
-			panelBtn("⚙️ Bot Settings", "adminpanel_settings", td.ButtonStyleDefault{}),
+			panelBtn("📣 "+utils.SC("Broadcast"), "adminpanel_broadcast", td.ButtonStyleDefault{}),
+			panelBtn("⚙️ "+utils.SC("Settings"), "adminpanel_settings", td.ButtonStyleDefault{}),
 		},
 		btnRow{
-			panelBtn("🤖 Assistants", "adminpanel_assist", td.ButtonStyleDefault{}),
+			panelBtn("🔒 "+utils.SC("Force Join"), "adminpanel_fj", td.ButtonStyleDanger{}),
+			panelBtn("🤖 "+utils.SC("Assistants"), "adminpanel_assist", td.ButtonStyleDefault{}),
 		},
 		btnRow{
-			panelBtn("🔄 Refresh", "adminpanel_main", td.ButtonStylePrimary{}),
-			panelBtn("✖️ Close", "adminpanel_close", td.ButtonStyleDanger{}),
+			panelBtn("🔄 "+utils.SC("Refresh"), "adminpanel_main", td.ButtonStylePrimary{}),
+			panelBtn("✖ "+utils.SC("Close"), "adminpanel_close", td.ButtonStyleDanger{}),
 		},
 	)
 }
@@ -191,8 +197,21 @@ func buildChatsPage(c *td.Client, page int) (string, *td.ReplyMarkupInlineKeyboa
 	start := page * chatsPerPage
 	end := min(start+chatsPerPage, total)
 
+	groups, channels := 0, 0
+	if total > 0 && total <= 300 {
+		for _, id := range ids {
+			if _, kind, ok := chatInfo(c, id); ok {
+				if kind == "Channel" {
+					channels++
+				} else {
+					groups++
+				}
+			}
+		}
+	}
+
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "<b>📋 Chats</b> — %d total (page %d/%d)\n\n", total, page+1, pages)
+	fmt.Fprintf(&sb, "╭─────────────────────────╮\n│ 📋 <b>%s</b> — %d\n╰─────────────────────────╯\n👥 %s: %d  ·  📢 %s: %d\n%s %d/%d\n\n", utils.SC("Chats"), total, utils.SC("Groups"), groups, utils.SC("Channels"), channels, utils.SC("Page"), page+1, pages)
 	if total == 0 {
 		sb.WriteString("The bot has not been added to any chat yet.")
 	}
@@ -285,34 +304,39 @@ func statsText() string {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 
-	return fmt.Sprintf("<b>📊 Bot Stats</b>\n\n"+
-		"<b>Uptime:</b> <code>%s</code>\n"+
-		"<b>Chats stored:</b> <code>%d</code>\n"+
-		"<b>Active voice chats:</b> <code>%d</code>\n"+
-		"<b>Assistants:</b> <code>%d</code>\n"+
-		"<b>Memory:</b> <code>%d MB</code>\n"+
-		"<b>Goroutines:</b> <code>%d</code>\n"+
-		"<b>Video playback:</b> %s\n"+
-		"<b>Logger:</b> %s",
-		getFormattedDuration(time.Since(startTime)),
-		len(chats),
-		len(cache.ChatCache.GetActiveChats()),
-		len(config.SessionStrings),
-		mem.Alloc/1024/1024,
-		runtime.NumGoroutine(),
-		panelState(config.EnableVideoPlayback),
-		panelState(db.Instance.GetLoggerStatus()),
+	return fmt.Sprintf("╭─────────────────────────╮\n"+
+		"│ 📊 <b>%s</b>\n"+
+		"╰─────────────────────────╯\n\n"+
+		"<blockquote>◈ <b>%s:</b> <code>%s</code>\n"+
+		"◈ <b>%s:</b> <code>%d</code>\n"+
+		"◈ <b>%s:</b> <code>%d</code>\n"+
+		"◈ <b>%s:</b> <code>%d</code>\n"+
+		"◈ <b>%s:</b> <code>%d MB</code>\n"+
+		"◈ <b>%s:</b> <code>%d</code>\n"+
+		"◈ <b>%s:</b> %s\n"+
+		"◈ <b>%s:</b> %s\n"+
+		"◈ <b>%s:</b> %s</blockquote>",
+		utils.SC("Bot Stats"),
+		utils.SC("Uptime"), getFormattedDuration(time.Since(startTime)),
+		utils.SC("Chats Stored"), len(chats),
+		utils.SC("Active Voice Chats"), len(cache.ChatCache.GetActiveChats()),
+		utils.SC("Assistants"), len(config.SessionStrings),
+		utils.SC("Memory"), mem.Alloc/1024/1024,
+		utils.SC("Goroutines"), runtime.NumGoroutine(),
+		utils.SC("Video Playback"), panelState(config.EnableVideoPlayback),
+		utils.SC("Force Join"), panelState(forceJoinChatID() != 0),
+		utils.SC("Logger"), panelState(db.Instance.GetLoggerStatus()),
 	)
 }
 
 func activeVCsText(c *td.Client) string {
 	active := cache.ChatCache.GetActiveChats()
 	if len(active) == 0 {
-		return "<b>🎧 Active Voice Chats</b>\n\nNothing is playing right now."
+		return "<b>🎧 " + utils.SC("Active Voice Chats") + "</b>\n\n<blockquote>" + utils.SC("Nothing is playing right now.") + "</blockquote>"
 	}
 
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "<b>🎧 Active Voice Chats</b> — %d\n\n", len(active))
+	fmt.Fprintf(&sb, "<b>🎧 %s</b> — <code>%d</code>\n\n", utils.SC("Active Voice Chats"), len(active))
 	for i, id := range active {
 		if i >= 15 {
 			fmt.Fprintf(&sb, "\n…and %d more", len(active)-i)
@@ -338,21 +362,23 @@ func activeVCsText(c *td.Client) string {
 // ---------------------------------------------------------------------------
 
 func linksText() string {
-	return "<b>🔗 Support Links</b>\n\n" +
-		"These appear as buttons on /start and the help menu.\n\n" +
-		"<b>👥 Support group:</b> " + linkOrNotSet(config.SupportGroup) + "\n" +
-		"<b>📢 Updates channel:</b> " + linkOrNotSet(config.SupportChannel)
+	return "╭─────────────────────────╮\n" +
+		"│ 🔗 <b>" + utils.SC("Support Links") + "</b>\n" +
+		"╰─────────────────────────╯\n\n" +
+		"<blockquote>" + utils.SC("Shown as buttons on /start & help menus.") + "\n\n" +
+		"◈ <b>" + utils.SC("Support Group") + ":</b> " + linkOrNotSet(config.SupportGroup) + "\n" +
+		"◈ <b>" + utils.SC("Updates Channel") + ":</b> " + linkOrNotSet(config.SupportChannel) + "</blockquote>"
 }
 
 func linksMarkup() *td.ReplyMarkupInlineKeyboard {
 	return panelKeyboard(
 		btnRow{
-			panelBtn("✏️ Set Group", "adminpanel_setgroup", td.ButtonStyleSuccess{}),
-			panelBtn("🗑 Remove Group", "adminpanel_rmgroup", td.ButtonStyleDanger{}),
+			panelBtn("✏️ "+utils.SC("Set Group"), "adminpanel_setgroup", td.ButtonStyleSuccess{}),
+			panelBtn("🗑 "+utils.SC("Remove Group"), "adminpanel_rmgroup", td.ButtonStyleDanger{}),
 		},
 		btnRow{
-			panelBtn("✏️ Set Channel", "adminpanel_setchannel", td.ButtonStyleSuccess{}),
-			panelBtn("🗑 Remove Channel", "adminpanel_rmchannel", td.ButtonStyleDanger{}),
+			panelBtn("✏️ "+utils.SC("Set Channel"), "adminpanel_setchannel", td.ButtonStyleSuccess{}),
+			panelBtn("🗑 "+utils.SC("Remove Channel"), "adminpanel_rmchannel", td.ButtonStyleDanger{}),
 		},
 		backRow(),
 	)
@@ -419,6 +445,10 @@ func handleOwnerInput(c *td.Client, m *td.Message) bool {
 		return false
 	}
 
+	if kind == "forcejoin" {
+		return saveForceJoinFromInput(c, m, userID, text)
+	}
+
 	link, err := normalizeSupportLink(text)
 	if err != nil {
 		setPending(userID, kind)
@@ -438,36 +468,235 @@ func handleOwnerInput(c *td.Client, m *td.Message) bool {
 	return true
 }
 
+// trimTelegramLinkPrefix strips protocol and t.me host parts from a Telegram link.
+func trimTelegramLinkPrefix(raw string) string {
+	s := strings.TrimSpace(raw)
+	for _, p := range []string{"https://", "http://"} {
+		if len(s) > len(p) && strings.EqualFold(s[:len(p)], p) {
+			s = s[len(p):]
+			break
+		}
+	}
+	for _, p := range []string{"www.t.me/", "www.telegram.me/", "t.me/", "telegram.me/"} {
+		if len(s) > len(p) && strings.EqualFold(s[:len(p)], p) {
+			s = s[len(p):]
+			break
+		}
+	}
+	return s
+}
+
+// hasPrefixFold reports whether s starts with prefix, ignoring case.
+func hasPrefixFold(s, prefix string) bool {
+	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
+}
+
+// forceJoinRetry asks the owner to send the link again.
+func forceJoinRetry(c *td.Client, m *td.Message, userID int64, msg string) bool {
+	setPending(userID, "forcejoin")
+	_, _ = m.ReplyText(c, msg+"\nTry again, or send /cancel.", nil)
+	return true
+}
+
+// saveForceJoinFromInput resolves the owner's public or private group/channel link,
+// username or numeric ID and stores it.
+func saveForceJoinFromInput(c *td.Client, m *td.Message, userID int64, text string) bool {
+	raw := strings.TrimSpace(text)
+	path := trimTelegramLinkPrefix(raw)
+
+	var chatID int64
+	link := ""
+
+	switch {
+	case strings.HasPrefix(path, "+"), hasPrefixFold(path, "joinchat/"):
+		// Private invite link: t.me/+hash or t.me/joinchat/hash
+		if strings.HasPrefix(path, "+") {
+			link = "https://t.me/" + path
+		} else {
+			link = "https://t.me/+" + path[len("joinchat/"):]
+		}
+		info, err := c.CheckChatInviteLink(link)
+		if err != nil || info == nil || info.ChatId == 0 {
+			return forceJoinRetry(c, m, userID, "Could not read that private invite link. Add the bot to that group/channel (as admin) first, then send the link again.")
+		}
+		chatID = info.ChatId
+
+	case hasPrefixFold(path, "c/"):
+		// Private message link: t.me/c/<internal id>/<message id>
+		parts := strings.Split(path, "/")
+		if len(parts) < 2 {
+			return forceJoinRetry(c, m, userID, "That link is not valid. Send a group/channel link or ID.")
+		}
+		internal, err := strconv.ParseInt(parts[1], 10, 64)
+		if err != nil || internal <= 0 {
+			return forceJoinRetry(c, m, userID, "That link is not valid. Send a group/channel link or ID.")
+		}
+		chatID = -1000000000000 - internal
+		if chat, cErr := c.GetChat(chatID); cErr != nil || chat == nil || chat.Id == 0 {
+			return forceJoinRetry(c, m, userID, "Could not find that chat. Add the bot to it (as admin) first.")
+		}
+
+	default:
+		username := strings.TrimPrefix(path, "@")
+		if id, err := strconv.ParseInt(username, 10, 64); err == nil && id != 0 {
+			chatID = id
+			if chat, cErr := c.GetChat(chatID); cErr == nil && chat != nil {
+				if sg, ok := chat.Type.(*td.ChatTypeSupergroup); ok {
+					if full, sErr := c.GetSupergroup(sg.SupergroupId); sErr == nil && full != nil && full.Usernames != nil && full.Usernames.EditableUsername != "" {
+						link = "https://t.me/" + full.Usernames.EditableUsername
+					}
+				}
+			}
+		} else {
+			chat, err := c.SearchPublicChat(username)
+			if err != nil || chat == nil || chat.Id == 0 {
+				return forceJoinRetry(c, m, userID, "Could not find that chat. Send a public link (@username or t.me/username), a private invite link (t.me/+...) or the chat ID.")
+			}
+			chatID = chat.Id
+			link = "https://t.me/" + username
+		}
+	}
+
+	if chatID > 0 {
+		return forceJoinRetry(c, m, userID, "That is a user, not a channel or group. Send a group/channel link or ID.")
+	}
+
+	// Make sure the bot can actually see the chat and check members.
+	if chat, err := c.GetChat(chatID); err != nil || chat == nil || chat.Id == 0 {
+		return forceJoinRetry(c, m, userID, "The bot cannot access that chat. Add the bot to the group/channel as admin, then try again.")
+	}
+
+	if link == "" {
+		// No public username and no link was sent: create an invite link so users have a Join button.
+		if inv, err := c.CreateChatInviteLink(chatID, &td.CreateChatInviteLinkOpts{Name: "Force Join"}); err == nil && inv != nil && inv.InviteLink != "" {
+			link = inv.InviteLink
+		}
+	}
+	if link == "" {
+		return forceJoinRetry(c, m, userID, "Could not create an invite link for this chat. Make the bot an admin with invite permission, or send the chat's invite link.")
+	}
+
+	if err := saveForceJoin(chatID, link); err != nil {
+		_, _ = m.ReplyText(c, "Failed to save: "+html.EscapeString(err.Error()), nil)
+		return true
+	}
+
+	title := ""
+	if chat, err := c.GetChat(chatID); err == nil && chat != nil {
+		title = chat.Title
+	}
+	msg := "✅ Force join enabled for:\n" + html.EscapeString(link)
+	if title != "" {
+		msg = "✅ Force join enabled for <b>" + html.EscapeString(title) + "</b>:\n" + html.EscapeString(link)
+	}
+	_, _ = m.ReplyText(c, msg, &td.SendMessageOpts{
+		ParseMode:   td.ParseModeHTML,
+		ReplyMarkup: forceJoinMarkup(),
+	})
+	return true
+}
+
 // ---------------------------------------------------------------------------
 // Bot settings and assistants
 // ---------------------------------------------------------------------------
 
+func forceJoinText(c *td.Client) string {
+	chatID := forceJoinChatID()
+	if chatID == 0 {
+		return "╭─────────────────────────╮\n" +
+			"│ 🔒 <b>" + utils.SC("Force Join Protection") + "</b>\n" +
+			"╰─────────────────────────╯\n\n" +
+			"<blockquote>◈ <b>" + utils.SC("Status") + ":</b> " + panelState(false) + "\n\n" +
+			utils.SC("When enabled, everyone except the Bot Owner (OWNER_ID) must join the selected channel/group before playing or controlling music.") + "\n\n" +
+			"◈ " + utils.SC("Tap Set Channel or send /forcejoin with:") + "\n" +
+			"  • <code>@username</code> / <code>t.me/username</code>\n" +
+			"  • <code>t.me/+hash</code> / <code>t.me/joinchat/hash</code>\n" +
+			"  • <code>-1001234567890</code></blockquote>\n\n" +
+			"<i>⚠️ " + utils.SC("For private chats, add the bot as admin first.") + "</i>"
+	}
+
+	title := forceJoinTitle(c)
+	if title == "" {
+		title = strconv.FormatInt(chatID, 10)
+	}
+	link := forceJoinLink()
+	if link == "" {
+		link = "<i>not set</i>"
+	} else {
+		link = html.EscapeString(link)
+	}
+
+	return fmt.Sprintf(
+		"╭─────────────────────────╮\n"+
+			"│ 🔒 <b>%s</b>\n"+
+			"╰─────────────────────────╯\n\n"+
+			"<blockquote>◈ <b>%s:</b> %s\n"+
+			"◈ <b>%s:</b> %s\n"+
+			"◈ <b>%s:</b> <code>%d</code>\n"+
+			"◈ <b>%s:</b> %s\n"+
+			"◈ <b>%s:</b> %s</blockquote>\n\n"+
+			"<i>⚡ %s</i>",
+		utils.SC("Force Join Protection"),
+		utils.SC("Status"), panelState(true),
+		utils.SC("Channel"), html.EscapeString(title),
+		utils.SC("Chat ID"), chatID,
+		utils.SC("Invite Link"), link,
+		utils.SC("Bypass"), utils.SC("Bot Owner Only (OWNER_ID)"),
+		utils.SC("All other users must join before playing music."),
+	)
+}
+
+func forceJoinMarkup() *td.ReplyMarkupInlineKeyboard {
+	rows := []btnRow{}
+	if forceJoinChatID() == 0 {
+		rows = append(rows, btnRow{
+			panelBtn("📢 "+utils.SC("Set Channel"), "adminpanel_fjset", td.ButtonStyleSuccess{}),
+		})
+	} else {
+		rows = append(rows, btnRow{
+			panelBtn("🔄 "+utils.SC("Change Channel"), "adminpanel_fjset", td.ButtonStylePrimary{}),
+			panelBtn("🗑 "+utils.SC("Disable"), "adminpanel_fjclear", td.ButtonStyleDanger{}),
+		})
+	}
+	rows = append(rows, backRow())
+	return panelKeyboard(rows...)
+}
+
 func botSettingsText() string {
-	return "<b>⚙️ Bot Settings</b>\n\n" +
-		"<b>📝 Logger:</b> " + panelState(db.Instance.GetLoggerStatus()) + "\n" +
-		"<b>🎥 Video playback:</b> " + panelState(config.EnableVideoPlayback) + "\n\n" +
-		"Logger sends play logs to the log channel. Video playback allows /vplay for everyone."
+	return "╭─────────────────────────╮\n" +
+		"│ ⚙️ <b>" + utils.SC("Bot Settings") + "</b>\n" +
+		"╰─────────────────────────╯\n\n" +
+		"<blockquote>◈ <b>" + utils.SC("Logger") + ":</b> " + panelState(db.Instance.GetLoggerStatus()) + "\n" +
+		"◈ <b>" + utils.SC("Video Playback") + ":</b> " + panelState(config.EnableVideoPlayback) + "\n\n" +
+		utils.SC("Logger sends play logs to LOGGER_ID. Video playback enables /vplay for everyone.") + "</blockquote>"
 }
 
 func botSettingsMarkup() *td.ReplyMarkupInlineKeyboard {
 	return panelKeyboard(
-		btnRow{panelBtn("📝 Logger: "+panelState(db.Instance.GetLoggerStatus()), "adminpanel_tglogger", toggleStyle(db.Instance.GetLoggerStatus()))},
-		btnRow{panelBtn("🎥 Video playback: "+panelState(config.EnableVideoPlayback), "adminpanel_tgvplay", toggleStyle(config.EnableVideoPlayback))},
+		btnRow{panelBtn("📝 "+utils.SC("Logger")+": "+panelState(db.Instance.GetLoggerStatus()), "adminpanel_tglogger", toggleStyle(db.Instance.GetLoggerStatus()))},
+		btnRow{panelBtn("🎥 "+utils.SC("Video Playback")+": "+panelState(config.EnableVideoPlayback), "adminpanel_tgvplay", toggleStyle(config.EnableVideoPlayback))},
 		backRow(),
 	)
 }
 
 func assistantsText() string {
-	return fmt.Sprintf("<b>🤖 Assistants</b>\n\n<b>Configured accounts:</b> <code>%d</code>\n\n"+
-		"<b>Clear assignments</b> removes the saved assistant from every chat.\n"+
-		"<b>Leave all chats</b> makes every assistant leave every group.", len(config.SessionStrings))
+	return fmt.Sprintf("╭─────────────────────────╮\n"+
+		"│ 🤖 <b>%s</b>\n"+
+		"╰─────────────────────────╯\n\n"+
+		"<blockquote>◈ <b>%s:</b> <code>%d</code>\n\n"+
+		"◈ <b>%s</b> — %s\n"+
+		"◈ <b>%s</b> — %s</blockquote>",
+		utils.SC("Assistants"),
+		utils.SC("Configured Accounts"), len(config.SessionStrings),
+		utils.SC("Clear Assignments"), utils.SC("removes saved assistant from every chat."),
+		utils.SC("Leave All Chats"), utils.SC("disconnects every assistant from all groups."))
 }
 
 func assistantsMarkup() *td.ReplyMarkupInlineKeyboard {
 	return panelKeyboard(
 		btnRow{
-			panelBtn("🧹 Clear assignments", "adminpanel_askclear", td.ButtonStylePrimary{}),
-			panelBtn("🚪 Leave all chats", "adminpanel_askleave", td.ButtonStyleDanger{}),
+			panelBtn("🧹 "+utils.SC("Clear Assignments"), "adminpanel_askclear", td.ButtonStylePrimary{}),
+			panelBtn("🚪 "+utils.SC("Leave All"), "adminpanel_askleave", td.ButtonStyleDanger{}),
 		},
 		backRow(),
 	)
@@ -475,8 +704,8 @@ func assistantsMarkup() *td.ReplyMarkupInlineKeyboard {
 
 func confirmMarkup(yesData string) *td.ReplyMarkupInlineKeyboard {
 	return panelKeyboard(btnRow{
-		panelBtn("✅ Yes, do it", yesData, td.ButtonStyleDanger{}),
-		panelBtn("❌ Cancel", "adminpanel_assist", td.ButtonStyleDefault{}),
+		panelBtn("✅ "+utils.SC("Confirm"), yesData, td.ButtonStyleDanger{}),
+		panelBtn("❌ "+utils.SC("Cancel"), "adminpanel_assist", td.ButtonStyleDefault{}),
 	})
 }
 
@@ -553,6 +782,25 @@ func adminPanelCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery) erro
 		answer("Removed from the list.", false)
 		text, markup := buildChatsPage(c, page)
 		show(text, markup)
+
+	case data == "adminpanel_fj":
+		takePending(userID)
+		answer("", false)
+		show(forceJoinText(c), forceJoinMarkup())
+
+	case data == "adminpanel_fjset":
+		setPending(userID, "forcejoin")
+		answer("", false)
+		show("<b>📢 Set Force Join Group / Channel</b>\n\nSend any of these:\n• Public link — <code>@username</code> or <code>t.me/username</code>\n• Private invite link — <code>t.me/+...</code> or <code>t.me/joinchat/...</code>\n• Chat ID — <code>-1001234567890</code>\n\nPrivate chats: add the bot to that group/channel as admin first.\n\nSend /cancel to abort.",
+			panelKeyboard(btnRow{panelBtn("❌ Cancel", "adminpanel_fj", td.ButtonStyleDanger{})}))
+
+	case data == "adminpanel_fjclear":
+		if err := removeForceJoin(); err != nil {
+			answer("Failed to save: "+err.Error(), true)
+			return nil
+		}
+		answer("Force join disabled.", false)
+		show(forceJoinText(c), forceJoinMarkup())
 
 	case data == "adminpanel_stats":
 		answer("", false)
@@ -733,6 +981,43 @@ func setSupportLink(c *td.Client, m *td.Message, cmd, kind string) error {
 	} else {
 		_, _ = m.ReplyText(c, linkKindLabel(kind)+" set to "+html.EscapeString(value), nil)
 	}
+	return td.EndGroups
+}
+
+// forceJoinCmdHandler handles /forcejoin [link|@username|chatID|off] for the bot owner.
+func forceJoinCmdHandler(c *td.Client, m *td.Message) error {
+	if !isBotOwner(m.SenderID()) {
+		return td.EndGroups
+	}
+	if !m.IsPrivate() {
+		_, _ = m.ReplyText(c, "🔒 "+utils.SC("Use /forcejoin in my private chat."), nil)
+		return td.EndGroups
+	}
+
+	arg := strings.TrimSpace(Args(m))
+	if arg == "" {
+		_, err := m.ReplyText(c, forceJoinText(c), &td.SendMessageOpts{
+			ParseMode:             td.ParseModeHTML,
+			ReplyMarkup:           forceJoinMarkup(),
+			DisableWebPagePreview: true,
+		})
+		return err
+	}
+
+	switch strings.ToLower(arg) {
+	case "off", "none", "clear", "disable", "remove":
+		if err := removeForceJoin(); err != nil {
+			_, _ = m.ReplyText(c, "Failed to disable: "+html.EscapeString(err.Error()), nil)
+			return td.EndGroups
+		}
+		_, _ = m.ReplyText(c, "✅ "+utils.SC("Force Join disabled."), &td.SendMessageOpts{
+			ParseMode:   td.ParseModeHTML,
+			ReplyMarkup: forceJoinMarkup(),
+		})
+		return td.EndGroups
+	}
+
+	saveForceJoinFromInput(c, m, m.SenderID(), arg)
 	return td.EndGroups
 }
 

@@ -61,8 +61,10 @@ func settingsHandler(c *td.Client, m *td.Message) error {
 		return nil
 	}
 
-	text := fmt.Sprintf("<u><b>%s settings</b></u>\n\nClick the buttons below to change this chat's current settings.",
-		html.EscapeString(chat.Title))
+	text := fmt.Sprintf("╭─────────────────────────╮\n│ ⚙️ <b>%s</b>\n╰─────────────────────────╯\n<i>%s</i>\n\n<blockquote>%s</blockquote>",
+		utils.SC("Chat Settings"),
+		html.EscapeString(chat.Title),
+		utils.SC("Tap any button below to customize this group's music settings."))
 
 	_, err = m.ReplyText(c, text, &td.SendMessageOpts{ReplyMarkup: cleanSettingsKeyboard(chatID, playModeStr, getAdminMode, cmdDelete, language, autoplay), ParseMode: td.ParseModeHTML})
 	return err
@@ -175,8 +177,10 @@ func settingsCallbackHandler(c *td.Client, cb *td.UpdateNewCallbackQuery, cancel
 		return nil
 	}
 
-	text := fmt.Sprintf("<u><b>%s settings</b></u>\n\nClick the buttons below to change this chat's current settings.",
-		html.EscapeString(chat.Title))
+	text := fmt.Sprintf("╭─────────────────────────╮\n│ ⚙️ <b>%s</b>\n╰─────────────────────────╯\n<i>%s</i>\n\n<blockquote>%s</blockquote>",
+		utils.SC("Chat Settings"),
+		html.EscapeString(chat.Title),
+		utils.SC("Tap any button below to customize this group's music settings."))
 
 	_, err = cb.EditMessageText(c, text, &td.EditMessageTextOpts{ReplyMarkup: cleanSettingsKeyboard(chatID, playModeStr, getAdminMode, cmdDelete, language, autoplay), ParseMode: td.ParseModeHTML})
 	if err != nil {
@@ -217,13 +221,13 @@ func cleanSettingsKeyboard(chatID int64, playMode, adminMode string, cmdDelete b
 		return keyboard
 	}
 	button := func(text, data string) td.InlineKeyboardButton {
-		return td.InlineKeyboardButton{Text: text, Type: &td.InlineKeyboardButtonTypeCallback{Data: []byte(data)}}
+		return td.InlineKeyboardButton{Text: text, Type: &td.InlineKeyboardButtonTypeCallback{Data: []byte(data)}, Style: td.ButtonStyleDefault{}}
 	}
 	state := func(on bool) string {
 		if on {
-			return "ON"
+			return "✅ " + utils.SC("ON")
 		}
-		return "OFF"
+		return "❌ " + utils.SC("OFF")
 	}
 	next := func(on bool) int {
 		if on {
@@ -232,19 +236,25 @@ func cleanSettingsKeyboard(chatID int64, playMode, adminMode string, cmdDelete b
 		return 1
 	}
 	rows := [][]td.InlineKeyboardButton{
-		{button("Auto-delete: "+state(settings.AutoDelete), fmt.Sprintf("settings_autodelete_%d", next(settings.AutoDelete)))},
-		{button(fmt.Sprintf("Delete after: %d minutes", settings.Minutes), "settings_main")},
+		{button("🧹 "+utils.SC("Auto-Delete")+": "+state(settings.AutoDelete), fmt.Sprintf("settings_autodelete_%d", next(settings.AutoDelete)))},
+		{button(fmt.Sprintf("⏱ %s: %d %s", utils.SC("Delete After"), settings.Minutes, utils.SC("min")), "settings_main")},
 	}
 	var timers []td.InlineKeyboardButton
 	for minutes := 2; minutes <= 7; minutes++ {
 		label := strconv.Itoa(minutes)
+		style := td.ButtonStyle(td.ButtonStyleDefault{})
 		if minutes == settings.Minutes {
 			label = "✓ " + label
+			style = td.ButtonStyleSuccess{}
 		}
-		timers = append(timers, button(label, fmt.Sprintf("settings_timer_%d", minutes)))
+		timers = append(timers, td.InlineKeyboardButton{
+			Text:  label,
+			Style: style,
+			Type:  &td.InlineKeyboardButtonTypeCallback{Data: []byte(fmt.Sprintf("settings_timer_%d", minutes))},
+		})
 	}
 
-	rows = append(rows, timers, []td.InlineKeyboardButton{button("Silent mode: "+state(settings.Silent), fmt.Sprintf("settings_silent_%d", next(settings.Silent)))})
+	rows = append(rows, timers, []td.InlineKeyboardButton{button("🤫 "+utils.SC("Silent Mode")+": "+state(settings.Silent), fmt.Sprintf("settings_silent_%d", next(settings.Silent)))})
 	keyboard.Rows = append(rows, keyboard.Rows...)
 	return keyboard
 }

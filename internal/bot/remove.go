@@ -11,7 +11,9 @@ package bot
 import (
 	"ashokshau/tgmusic/internal/cache"
 	"ashokshau/tgmusic/internal/messaging"
+	"ashokshau/tgmusic/internal/utils"
 	"fmt"
+	"html"
 	"sort"
 	"strconv"
 	"strings"
@@ -27,19 +29,19 @@ func removeHandler(c *td.Client, m *td.Message) error {
 	chatID := m.ChatId
 
 	if !cache.ChatCache.IsActive(chatID) {
-		_, _ = m.ReplyText(c, "The bot is not streaming in the video chat.", nil)
+		_, _ = m.ReplyText(c, "💤 "+utils.SC("The bot is not streaming in the video chat."), nil)
 		return nil
 	}
 
 	queue := cache.ChatCache.GetQueue(chatID)
 	if len(queue) == 0 {
-		_, _ = m.ReplyText(c, "The queue is currently empty.", nil)
+		_, _ = m.ReplyText(c, "📋 "+utils.SC("The queue is currently empty."), nil)
 		return nil
 	}
 
 	args := Args(m)
 	if args == "" {
-		_, _ = m.ReplyText(c, "<b>Usage:</b> <code>/remove [track number or range]</code>\n\nExamples:\n- <code>/remove 1</code> (removes track #1)\n- <code>/remove 1-5</code> (removes tracks 1 to 5)\n- <code>/remove 1,3,5</code> (removes tracks 1, 3, and 5)", replyOpts)
+		_, _ = m.ReplyText(c, fmt.Sprintf("🗑 <b>%s:</b> <code>/remove [number|range]</code>\n\n<blockquote>◈ <code>/remove 1</code> — %s\n◈ <code>/remove 1-5</code> — %s\n◈ <code>/remove 1,3,5</code> — %s</blockquote>", utils.SC("Usage"), utils.SC("remove track #1"), utils.SC("remove tracks 1 to 5"), utils.SC("remove tracks 1, 3, 5")), replyOpts)
 		return nil
 	}
 
@@ -104,9 +106,9 @@ func removeHandler(c *td.Client, m *td.Message) error {
 
 	var err error
 	if len(sortedTracks) == 1 {
-		_, err = messaging.Reply(c, m, fmt.Sprintf("Track #%d has been removed by %s.", sortedTracks[0], firstName(c, m)), replyOpts)
+		_, err = messaging.Reply(c, m, fmt.Sprintf("🗑 <b>%s</b> <code>#%d</code>\n◈ <b>%s:</b> %s", utils.SC("Removed track"), sortedTracks[0], utils.SC("By"), html.EscapeString(firstName(c, m))), replyOpts)
 	} else {
-		_, err = messaging.Reply(c, m, fmt.Sprintf("%d tracks have been removed by %s.", len(sortedTracks), firstName(c, m)), replyOpts)
+		_, err = messaging.Reply(c, m, fmt.Sprintf("🗑 <b>%d %s</b>\n◈ <b>%s:</b> %s", len(sortedTracks), utils.SC("tracks removed"), utils.SC("By"), html.EscapeString(firstName(c, m))), replyOpts)
 	}
 
 	return err

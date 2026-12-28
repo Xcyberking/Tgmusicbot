@@ -12,6 +12,7 @@ import (
 	"ashokshau/tgmusic/internal/config"
 	"ashokshau/tgmusic/internal/utils"
 	"fmt"
+	"html"
 	"runtime"
 	"time"
 
@@ -23,7 +24,7 @@ func pingHandler(c *td.Client, m *td.Message) error {
 
 	start := time.Now()
 
-	msg, err := m.ReplyText(c, "Pinging… please wait…", nil)
+	msg, err := m.ReplyText(c, "⚡ "+utils.SC("Pinging... please wait"), nil)
 	if err != nil {
 		return err
 	}
@@ -32,11 +33,18 @@ func pingHandler(c *td.Client, m *td.Message) error {
 	uptime := getFormattedDuration(time.Since(startTime))
 
 	response := fmt.Sprintf(
-		"<b>📊 System Performance Metrics</b>\n\n"+
-			"<b>Bot Latency:</b> <code>%d ms</code>\n"+
-			"<b>Uptime:</b> <code>%s</code>\n"+
-			"<b>Go Routines:</b> <code>%d</code>\n",
-		latency, uptime, runtime.NumGoroutine(),
+		"╭─────────────────────────╮\n"+
+			"│ ⚡ <b>%s</b>\n"+
+			"╰─────────────────────────╯\n\n"+
+			"<blockquote>◈ <b>%s:</b> <code>%d ms</code>\n"+
+			"◈ <b>%s:</b> <code>%s</code>\n"+
+			"◈ <b>%s:</b> <code>%d</code></blockquote>\n\n"+
+			"<i>⚡ %s</i>",
+		utils.SC("System Performance"),
+		utils.SC("Latency"), latency,
+		utils.SC("Uptime"), uptime,
+		utils.SC("Goroutines"), runtime.NumGoroutine(),
+		utils.SC("CyberMusic • High Performance"),
 	)
 
 	_, err = msg.EditText(c, response, &td.EditMessageTextOpts{ParseMode: "HTML"})
@@ -52,17 +60,25 @@ func startHandler(c *td.Client, m *td.Message) error {
 	if m.IsPrivate() {
 		imageTag := ""
 		if config.StartImg != "" {
-			imageTag = fmt.Sprintf("<img src=\"%s\"/>\n", config.StartImg)
+			imageTag = fmt.Sprintf("<img src=\"%s\"/>\n", html.EscapeString(config.StartImg))
 		}
 		response := fmt.Sprintf(
 			"%s"+
-				"<h3>Welcome, %s!</h3>\n"+
-				"<p><b>%s</b> lets you stream high-quality music and video directly in Telegram voice and video chats.</p>\n\n"+
-				"<p><b>Supported platforms:</b> YouTube, Spotify, Apple Music, SoundCloud, Deezer, Twitch, and many more.</p>\n\n"+
-				"<p>Use the buttons below to add the bot to your group or explore the available commands.</p>",
+				"<h3>🎧 %s, %s!</h3>\n"+
+				"<p><b>%s</b> — %s</p>\n\n"+
+				"<p><b>%s:</b><br/>"+
+				"▶️ %s  •  🟢 %s  •  🍎 %s<br/>"+
+				"🎶 %s  •  ☁️ %s  •  💿 %s</p>\n\n"+
+				"<p><i>%s</i></p>",
 			imageTag,
-			firstName(c, m),
-			c.Me().FirstName,
+			utils.SC("Welcome"),
+			html.EscapeString(firstName(c, m)),
+			utils.SC(c.Me().FirstName),
+			utils.SC("Premium studio-grade music & video streaming for Telegram voice chats."),
+			utils.SC("Supported Platforms"),
+			utils.SC("YouTube"), utils.SC("Spotify"), utils.SC("Apple Music"),
+			utils.SC("JioSaavn"), utils.SC("SoundCloud"), utils.SC("Deezer"),
+			utils.SC("Add me to your group or tap Commands below to get started."),
 		)
 
 		richMessage := &td.InputRichMessage{
@@ -81,18 +97,21 @@ func startHandler(c *td.Client, m *td.Message) error {
 	uptime := getFormattedDuration(time.Since(startTime))
 	supportLinks := ""
 	if config.SupportChannel != "" {
-		supportLinks += fmt.Sprintf("<tg-button type=\"url\" url=\"%s\">Updates</tg-button> ", config.SupportChannel)
+		supportLinks += fmt.Sprintf("<tg-button type=\"url\" url=\"%s\">📢 %s</tg-button> ", html.EscapeString(config.SupportChannel), utils.SC("Updates"))
 	}
 	if config.SupportGroup != "" {
-		supportLinks += fmt.Sprintf("<tg-button type=\"url\" url=\"%s\">Group</tg-button>", config.SupportGroup)
+		supportLinks += fmt.Sprintf("<tg-button type=\"url\" url=\"%s\">💬 %s</tg-button>", html.EscapeString(config.SupportGroup), utils.SC("Support"))
 	}
 	htmlText := fmt.Sprintf(
-		"<h3>%s is ready!</h3>\n"+
-			"<p><b>Uptime:</b> <code>%s</code></p>\n"+
-			"<p><i>A feature-rich music bot for your group video chats. Play your favorite tracks seamlessly.</i></p>\n\n"+
+		"<h3>🎧 %s %s!</h3>\n"+
+			"<p><b>%s:</b> <code>%s</code></p>\n"+
+			"<p><i>%s</i></p>\n\n"+
 			"<p>%s</p>",
-		c.Me().FirstName,
+		utils.SC(c.Me().FirstName),
+		utils.SC("is online"),
+		utils.SC("Uptime"),
 		uptime,
+		utils.SC("Ready to stream crystal-clear music & video in your group voice chat. Send /play [song] to begin."),
 		supportLinks,
 	)
 

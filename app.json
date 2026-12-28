@@ -127,6 +127,16 @@
       "required": false,
       "value": "https://t.me/cybermusicrobot"
     },
+    "FORCE_JOIN_CHANNEL": {
+      "description": "Optional default force-join channel/group (@username or -100... chat ID). Non-owners must join before playing music.",
+      "required": false,
+      "value": ""
+    },
+    "FORCE_JOIN_LINK": {
+      "description": "Optional invite link for the force-join channel/group.",
+      "required": false,
+      "value": ""
+    },
     "START_IMG": {
       "description": "Direct public image URL for your own welcome image. Leave empty to disable it.",
       "required": false

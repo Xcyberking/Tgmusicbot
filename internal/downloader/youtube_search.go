@@ -392,7 +392,7 @@ func parseResults(node any, tracks *[]utils.GetUrlTrack, limit int) {
 					Id:        id,
 					Url:       ytWatchURL + id,
 					Title:     title,
-					Thumbnail: safeString(dig(vr, "thumbnail", "thumbnails", 0, "url")),
+					Thumbnail: pickYTThumb(vr),
 					Duration:  parseDuration(durationText),
 					Views:     safeString(dig(vr, "viewCountText", "simpleText")),
 					Channel:   safeString(dig(vr, "ownerText", "runs", 0, "text")),
@@ -623,13 +623,38 @@ func pickYTPlayerThumb(src map[string]any) string {
 	return lastThumbURL(digArray(src, "videoDetails", "thumbnail", "thumbnails"))
 }
 
-// lastThumbURL returns the URL of the last (highest-res) thumbnail, or "".
+// lastThumbURL returns the URL of the highest-resolution thumbnail, or "".
 func lastThumbURL(thumbs []map[string]any) string {
 	if len(thumbs) == 0 {
 		return ""
 	}
+	bestURL := ""
+	bestWidth := -1
+	for _, item := range thumbs {
+		u, _ := item["url"].(string)
+		u = strings.TrimSpace(u)
+		if u == "" {
+			continue
+		}
+		w := 0
+		switch val := item["width"].(type) {
+		case float64:
+			w = int(val)
+		case int:
+			w = val
+		case int64:
+			w = int(val)
+		}
+		if w >= bestWidth {
+			bestWidth = w
+			bestURL = u
+		}
+	}
+	if bestURL != "" {
+		return bestURL
+	}
 	t, _ := thumbs[len(thumbs)-1]["url"].(string)
-	return t
+	return strings.TrimSpace(t)
 }
 
 func normalizeYouTubeURL(rawURL string) string {

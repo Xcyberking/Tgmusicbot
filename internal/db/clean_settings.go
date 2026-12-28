@@ -1,10 +1,6 @@
 package db
 
-import (
-	"errors"
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
-)
+import "errors"
 
 const DefaultAutoDeleteMinutes = 2
 
@@ -43,13 +39,7 @@ func (db *Database) setCleanField(chatID int64, field string, value any) error {
 	if chatID >= 0 {
 		return errors.New("clean settings are available only in groups")
 	}
-	ctx, cancel := db.ctx()
-	defer cancel()
-	_, err := db.chatDB.UpdateOne(ctx, bson.M{"_id": chatID}, bson.M{"$set": bson.M{field: value}}, options.UpdateOne().SetUpsert(true))
-	if err == nil {
-		db.chatCache.Delete(toKey(chatID))
-	}
-	return err
+	return db.setChatField(chatID, field, value)
 }
 func (db *Database) SetAutoDelete(chatID int64, enabled bool) error {
 	return db.setCleanField(chatID, "auto_delete", enabled)
