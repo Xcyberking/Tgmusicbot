@@ -29,11 +29,29 @@ func (c *TelegramCalls) startCallStream(ctx context.Context, acc *AssistantAccou
 	}
 
 	if _, ok := calls[chatId]; ok {
-		return acc.binding.SetStreamSources(chatId, ntgcalls.CaptureStream, mediaDesc)
+		if err = acc.binding.SetStreamSources(chatId, ntgcalls.CaptureStream, mediaDesc); err == nil {
+			return nil
+		}
+		logger.Warn("[startCallStream] SetStreamSources failed, reconnecting call fresh", "chat_id", chatId, "error", err)
+		_ = acc.binding.Stop(chatId)
+		acc.mu.Lock()
+		delete(acc.inputGroupCalls, chatId)
+		acc.mu.Unlock()
 	}
 
 	if err = c.connectCall(ctx, acc, chatId, mediaDesc, ""); err != nil {
-		return err
+		msg := err.Error()
+		if strings.Contains(msg, "GROUPCALL_INVALID") || strings.Contains(msg, "GROUPCALL_FORBIDDEN") || strings.Contains(msg, "is closed") {
+			logger.Warn("[startCallStream] Stale group call handle detected, refreshing once", "chat_id", chatId, "error", err)
+			acc.mu.Lock()
+			delete(acc.inputGroupCalls, chatId)
+			acc.mu.Unlock()
+			_ = acc.binding.Stop(chatId)
+			err = c.connectCall(ctx, acc, chatId, mediaDesc, "")
+		}
+		if err != nil {
+			return err
+		}
 	}
 
 	if chatId < 0 {
@@ -539,6 +557,7 @@ func (c *TelegramCalls) onGroupCallParticipants(acc *AssistantAccount, m tg.Upda
 		acc.mu.RUnlock()
 
 		if wasMuted {
+			_, _ = acc.binding.UnMute(chatId)
 			state, stateErr := acc.binding.GetState(chatId)
 			if stateErr != nil {
 				acc.App.Log.Warnf("failed to get call state: %v", stateErr)
@@ -613,6 +632,8 @@ func (c *TelegramCalls) onGroupCall(acc *AssistantAccount, m tg.Update) error {
 		acc.mu.Lock()
 		delete(acc.inputGroupCalls, chatID)
 		acc.mu.Unlock()
+		c.clearStreamTracking(chatID)
+		cache.ChatCache.ClearChat(chatID)
 		_ = acc.binding.Stop(chatID)
 		return nil
 	}
@@ -624,6 +645,15 @@ func (c *TelegramCalls) onConnectionChange(acc *AssistantAccount, chatId int64, 
 	waitCh := acc.waitConnect[chatId]
 	acc.mu.RUnlock()
 	if waitCh == nil {
+		// Active call dropped unexpectedly after initial connect — auto-reconnect!
+		switch info.State {
+		case ntgcalls.Closed, ntgcalls.Failed, ntgcalls.Timeout:
+			if cache.ChatCache.IsActive(chatId) && !c.shouldIgnoreStreamEnd(chatId) {
+				logger.Warn("[onConnectionChange] Active voice chat connection dropped, attempting recovery",
+					"chat_id", chatId, "state", info.State)
+				go c.recoverDroppedCall(acc, chatId)
+			}
+		}
 		return
 	}
 
@@ -643,6 +673,29 @@ func (c *TelegramCalls) onConnectionChange(acc *AssistantAccount, chatId int64, 
 	case waitCh <- err:
 	default:
 	}
+}
+
+func (c *TelegramCalls) recoverDroppedCall(acc *AssistantAccount, chatId int64) {
+	c.mu.RLock()
+	bot := c.botClient
+	c.mu.RUnlock()
+
+	track := cache.ChatCache.GetPlayingTrack(chatId)
+	if track == nil || track.FilePath == "" {
+		return
+	}
+
+	played := 0
+	if p, err := c.PlayedTime(chatId); err == nil {
+		played = int(p)
+	}
+
+	acc.mu.Lock()
+	delete(acc.inputGroupCalls, chatId)
+	acc.mu.Unlock()
+	_ = acc.binding.Stop(chatId)
+
+	c.tryRecoverCurrentTrack(bot, chatId, track, played)
 }
 func (c *TelegramCalls) onUpgrade(acc *AssistantAccount, chatId int64, state ntgcalls.MediaState) {
 	acc.App.Logger.Infof("chatId %d, state %+v", chatId, state)
@@ -694,6 +747,7 @@ func stdRemove[T comparable](slice []T, val T) []T {
 // Stop halts media playback in a voice chat and clears the chat's cache.
 func (c *TelegramCalls) Stop(chatId int64, banned bool) error {
 	c.clearPlayedTimeOffset(chatId)
+	c.clearStreamTracking(chatId)
 	cache.ChatCache.SetAutoplay(chatId, false)
 	cache.ChatCache.ClearChat(chatId)
 

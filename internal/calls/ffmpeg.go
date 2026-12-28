@@ -40,9 +40,29 @@ func getVideoDimensions(filePath string) (int, int) {
 	return width, height
 }
 
-var urlRegex = regexp.MustCompile(`^https?://`)
+var urlRegex = regexp.MustCompile(`(?i)^https?://`)
 
-// getMediaDescription creates a media description for ntgcalls based on the provided file path, video status, and ffmpeg parameters.
+// shellQuote wraps s in POSIX single quotes so titles/URLs with $, `, ", or &
+// never break the ffmpeg shell command.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'"
+}
+
+func appendNetworkInputFlags(sb *strings.Builder, isURL, isLive bool) {
+	sb.WriteString("-nostdin -err_detect ignore_err ")
+	if !isURL {
+		return
+	}
+	sb.WriteString("-reconnect 1 -reconnect_streamed 1 -reconnect_on_network_error 1 ")
+	sb.WriteString("-reconnect_on_http_error 4xx,5xx -reconnect_delay_max 5 -rw_timeout 15000000 ")
+	sb.WriteString("-fflags +discardcorrupt -probesize 10M -analyzeduration 10M ")
+	if isLive {
+		sb.WriteString("-reconnect_at_eof 1 ")
+	}
+}
+
+// getMediaDescription creates a resilient media description for ntgcalls based on
+// the provided file path, video status, and ffmpeg parameters.
 func getMediaDescription(filePath string, isVideo bool, chatId int64, ffmpegParameters string) ntgcalls.MediaDescription {
 	var duration int
 	track := cache.ChatCache.GetPlayingTrack(chatId)
@@ -56,15 +76,13 @@ func getMediaDescription(filePath string, isVideo bool, chatId int64, ffmpegPara
 		ChannelCount: 2,
 	}
 
-	quotedPath := fmt.Sprintf("\"%s\"", filePath)
-	isURL := urlRegex.MatchString(filePath)
+	quotedPath := shellQuote(filePath)
+	isURL := urlRegex.MatchString(strings.TrimSpace(filePath))
 	isLive := isURL && duration == 0
 
 	var audioCmd strings.Builder
 	audioCmd.WriteString("ffmpeg ")
-	if isLive {
-		audioCmd.WriteString("-reconnect 1 -reconnect_at_eof 1 -reconnect_streamed 1 -reconnect_delay_max 2 ")
-	}
+	appendNetworkInputFlags(&audioCmd, isURL, isLive)
 
 	var seekFlags, filterFlags string
 	if ffmpegParameters != "" {
@@ -83,7 +101,7 @@ func getMediaDescription(filePath string, isVideo bool, chatId int64, ffmpegPara
 		audioCmd.WriteString(filterFlags + " ")
 	}
 	audioCmd.WriteString(fmt.Sprintf(
-		"-f s16le -ac %d -ar %d -v quiet pipe:1",
+		"-vn -f s16le -ac %d -ar %d -v quiet pipe:1",
 		audioDescription.ChannelCount,
 		audioDescription.SampleRate,
 	))
@@ -132,9 +150,7 @@ func getMediaDescription(filePath string, isVideo bool, chatId int64, ffmpegPara
 
 	var videoCmd strings.Builder
 	videoCmd.WriteString("ffmpeg ")
-	if isLive {
-		videoCmd.WriteString("-reconnect 1 -reconnect_at_eof 1 -reconnect_streamed 1 -reconnect_delay_max 2 ")
-	}
+	appendNetworkInputFlags(&videoCmd, isURL, isLive)
 
 	if seekFlags != "" {
 		videoCmd.WriteString(seekFlags + " ")
@@ -144,7 +160,7 @@ func getMediaDescription(filePath string, isVideo bool, chatId int64, ffmpegPara
 		videoCmd.WriteString(filterFlags + " ")
 	}
 	videoCmd.WriteString(fmt.Sprintf(
-		"-f rawvideo -r %d -pix_fmt yuv420p -vf scale=%d:%d -v quiet pipe:1",
+		"-an -f rawvideo -r %d -pix_fmt yuv420p -vf scale=%d:%d -v quiet pipe:1",
 		videoDescription.Fps,
 		videoDescription.Width,
 		videoDescription.Height,

@@ -20,6 +20,7 @@ import (
 	"html"
 	"log/slog"
 	"strings"
+	"time"
 
 	td "github.com/AshokShau/gotdbot"
 )
@@ -83,8 +84,12 @@ func (c *TelegramCalls) playMediaWithAssistant(bot *td.Client, chatID int64, fil
 
 	if ffmpegParameters == "" {
 		c.clearPlayedTimeOffset(chatID)
+		c.mu.Lock()
+		delete(c.recoverCount, chatID)
+		c.mu.Unlock()
 	}
 
+	c.trackStreamStart(chatID)
 	mediaDesc := getMediaDescription(filePath, video, chatID, ffmpegParameters)
 	if err := c.startCallStream(context.Background(), call, chatID, mediaDesc); err != nil {
 		cache.ChatCache.ClearChat(chatID)
@@ -139,6 +144,59 @@ func (c *TelegramCalls) PlayMedia(bot *td.Client, chatID int64, filePath string,
 	}
 
 	return c.rotateAndPlay(bot, chatID, filePath, video, ffParam, map[int]bool{index: true}, err)
+}
+
+// tryRecoverCurrentTrack attempts to seamlessly resume the same track from its
+// last known position after a transient stream/network drop (up to maxAutoRecoveries).
+func (c *TelegramCalls) tryRecoverCurrentTrack(bot *td.Client, chatID int64, track *utils.PlayerCache, resumeSec int) bool {
+	if track == nil || track.FilePath == "" {
+		return false
+	}
+
+	c.mu.Lock()
+	if c.recovering[chatID] || c.recoverCount[chatID] >= maxAutoRecoveries {
+		c.mu.Unlock()
+		return false
+	}
+	c.recovering[chatID] = true
+	c.recoverCount[chatID]++
+	attempt := c.recoverCount[chatID]
+	c.mu.Unlock()
+
+	defer func() {
+		c.mu.Lock()
+		delete(c.recovering, chatID)
+		c.mu.Unlock()
+	}()
+
+	time.Sleep(1500 * time.Millisecond)
+
+	if !cache.ChatCache.IsActive(chatID) {
+		return false
+	}
+	current := cache.ChatCache.GetPlayingTrack(chatID)
+	if current == nil || current.TrackID != track.TrackID {
+		return false
+	}
+
+	ffmpegParam := ""
+	if resumeSec > 2 && track.Duration > 0 && resumeSec+5 < int(track.Duration) {
+		c.setPlayedTimeOffset(chatID, uint64(resumeSec))
+		ffmpegParam = fmt.Sprintf("-ss %d -to %d", resumeSec, track.Duration)
+	}
+
+	acc, index, err := c.GetAccount(chatID)
+	if err != nil {
+		logger.Warn("[recovery] failed to get assistant", "chat_id", chatID, "attempt", attempt, "error", err)
+		return false
+	}
+
+	logger.Info("[recovery] resuming dropped stream", "chat_id", chatID, "track", track.Name, "resume_sec", resumeSec, "attempt", attempt)
+	if err = c.playMediaWithAssistant(bot, chatID, track.FilePath, track.IsVideo, ffmpegParam, acc, index); err != nil {
+		logger.Warn("[recovery] stream resume failed", "chat_id", chatID, "attempt", attempt, "error", err)
+		return false
+	}
+	return true
 }
 
 func (c *TelegramCalls) evictAssistant(chatID int64, index int, err error) {
